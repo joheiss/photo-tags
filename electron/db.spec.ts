@@ -1,0 +1,48 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PhotoDatabase } from './db';
+
+describe('PhotoDatabase', () => {
+  let db: PhotoDatabase;
+
+  beforeEach(() => {
+    db = new PhotoDatabase(':memory:');
+  });
+  afterEach(() => db.close());
+
+  it('applies all migrations on a fresh database', () => {
+    expect(db.schemaVersion).toBe(1);
+  });
+
+  it('stores and overwrites settings', () => {
+    expect(db.getSetting('libraryRoot')).toBeNull();
+    db.setSetting('libraryRoot', '/a');
+    db.setSetting('libraryRoot', '/b');
+    expect(db.getSetting('libraryRoot')).toBe('/b');
+  });
+
+  it('lists only photos below the given root, sorted by relative path', () => {
+    const base = { sizeBytes: 1, mtimeMs: 1, takenAt: null };
+    db.upsertPhoto({ ...base, path: '/fotos/b.jpg', relPath: 'b.jpg', fileName: 'b.jpg' });
+    db.upsertPhoto({ ...base, path: '/fotos/A/a.jpg', relPath: 'A/a.jpg', fileName: 'a.jpg' });
+    db.upsertPhoto({ ...base, path: '/fotos-alt/c.jpg', relPath: 'c.jpg', fileName: 'c.jpg' });
+
+    expect(db.listPhotos('/fotos').map((p) => p.relPath)).toEqual(['A/a.jpg', 'b.jpg']);
+  });
+
+  it('treats % and _ in the root path literally', () => {
+    const base = { sizeBytes: 1, mtimeMs: 1, takenAt: null, relPath: 'x.jpg', fileName: 'x.jpg' };
+    db.upsertPhoto({ ...base, path: '/100%_fotos/x.jpg' });
+    db.upsertPhoto({ ...base, path: '/100abfotos/x.jpg' });
+    expect(db.listPhotos('/100%_fotos')).toHaveLength(1);
+  });
+
+  it('enforces unique tag names among siblings, case-insensitively', () => {
+    const exec = (sql: string) => (db as unknown as { db: { exec(s: string): void } }).db.exec(sql);
+    exec("INSERT INTO tags (id, name) VALUES (1, 'Urlaub')");
+    exec("INSERT INTO tags (name, parent_id) VALUES ('Italien', 1)");
+    expect(() => exec("INSERT INTO tags (name) VALUES ('urlaub')")).toThrow();
+    expect(() => exec("INSERT INTO tags (name, parent_id) VALUES ('italien', 1)")).toThrow();
+    // Same name under a different parent is fine.
+    exec("INSERT INTO tags (name) VALUES ('Italien')");
+  });
+});
