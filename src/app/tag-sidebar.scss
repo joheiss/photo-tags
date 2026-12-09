@@ -90,6 +90,11 @@ ul ul {
     }
   }
 
+  &.excluded .name {
+    color: #9b1c1c;
+    text-decoration: line-through;
+  }
+
   .actions {
     display: none;
     gap: 0.2rem;

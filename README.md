@@ -11,10 +11,16 @@ mit Filtern und Sortieren nach Tags.
 npm install
 npm run dev        # Angular-Dev-Server + Electron mit Live-Reload
 npm run app        # Produktions-Build lokal starten
-npm run dist       # macOS-Paket (.dmg) nach release/ bauen
+npm run dist       # macOS-Paket (.dmg) nach release/ bauen (nur auf einem Mac)
 npm test           # alle Tests (Electron-Seite + Angular)
 npm run typecheck
 ```
+
+### Installieren
+
+`npm run dist` erzeugt `release/Photo Tags-<version>.dmg` für die Architektur deines Macs.
+Das Paket ist nicht signiert. Beim ersten Start deshalb im Finder per Rechtsklick → „Öffnen“
+starten (oder unter Systemeinstellungen → Datenschutz & Sicherheit „Dennoch öffnen“).
 
 ## Aufbau
 
@@ -44,7 +50,17 @@ Es liefert nur Fotos aus, die in der Datenbank stehen, also keine beliebigen Dat
 - Tags per Drag & Drop auf ein anderes Tag ziehen, um sie zu verschieben, oder auf die Überschrift „Tags“, um sie auf die oberste Ebene zu holen
 - Sind Fotos ausgewählt, steht vor jedem Tag ein Häkchen: ☑ = alle ausgewählten Fotos haben das Tag, ▬ = nur einige. Ein Klick setzt das Tag für alle bzw. entfernt es von allen
 - Ausgewählte Fotos lassen sich auch auf ein Tag ziehen. Ein neues Tag, das bei bestehender Auswahl angelegt wird, wird den ausgewählten Fotos gleich zugewiesen
-- Ein Klick auf ein Tag filtert danach, Unter-Tags eingeschlossen („Urlaub“ zeigt auch „Urlaub › Italien“). „Ohne Tags“ zeigt alle noch ungetaggten Fotos
+- „Ohne Tags“ zeigt alle noch ungetaggten Fotos
+
+### Filtern und Sortieren
+
+Ein Tag passt immer auch auf seine Unter-Tags („Urlaub“ findet auch „Urlaub › Italien“).
+
+- Klick auf ein Tag: nur Fotos mit diesem Tag (zweiter Klick: wieder alle)
+- ⌘-Klick: Tag zum Filter hinzufügen bzw. wieder entfernen
+- ⌥-Klick: Tag ausschließen (NICHT), durchgestrichen dargestellt
+- In der Filterleiste über dem Raster lassen sich Tags ebenfalls hinzufügen und ausschließen. Bei mehreren Tags wählst du zwischen „allen“ (UND) und „einem von“ (ODER)
+- Sortieren nach Ordner, Dateiname (natürlich: „Bild 9“ vor „Bild 10“), Aufnahmedatum oder Tag, auf- oder absteigend. Fotos ohne Datum bzw. ohne Tag stehen immer am Ende. Beim Sortieren nach Tag zählt der alphabetisch erste Tag-Pfad eines Fotos. Die Sortierung bleibt über Neustarts erhalten
 
 ## Datenmodell
 

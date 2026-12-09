@@ -1,17 +1,9 @@
 <nav class="filters">
-  <button
-    type="button"
-    [class.active]="isActive({ kind: 'all' })"
-    (click)="setFilter({ kind: 'all' })"
-  >
+  <button type="button" [class.active]="showingAll()" (click)="view.showAll()">
     <span class="label">Alle Fotos</span>
     <span class="count">{{ library.photos().length }}</span>
   </button>
-  <button
-    type="button"
-    [class.active]="isActive({ kind: 'untagged' })"
-    (click)="setFilter({ kind: 'untagged' })"
-  >
+  <button type="button" [class.active]="showingUntagged()" (click)="view.showUntagged()">
     <span class="label">Ohne Tags</span>
     <span class="count">{{ view.untaggedCount() }}</span>
   </button>
@@ -58,7 +50,8 @@
     >
       <div
         class="row"
-        [class.active]="isActive({ kind: 'tag', tagId: node.tag.id })"
+        [class.active]="included().has(node.tag.id)"
+        [class.excluded]="excluded().has(node.tag.id)"
         [class.drop]="dropTarget() === node.tag.id"
         draggable="true"
         (dragstart)="onTagDragStart($event, node.tag.id)"
@@ -98,8 +91,11 @@
           <button
             type="button"
             class="name"
-            [title]="tags.path(node.tag.id)"
-            (click)="setFilter({ kind: 'tag', tagId: node.tag.id })"
+            [title]="
+              tags.path(node.tag.id) +
+              '\nKlick: nur dieses Tag · ⌘-Klick: zum Filter hinzufügen · ⌥-Klick: ausschließen'
+            "
+            (click)="onTagClick($event, node.tag.id)"
             (dblclick)="startRename(node.tag.id)"
           >
             {{ node.tag.name }}

@@ -35,21 +35,26 @@
   @if (library.root()) {
     <app-tag-sidebar />
   }
-  <main>
-    @if (!library.root()) {
-      <p class="empty">Wähle einen Ordner, um seine Fotos (inkl. Unterordner) einzulesen.</p>
-    } @else if (library.photos().length === 0 && !library.scanning()) {
-      <p class="empty">In diesem Ordner wurden keine JPEG-Fotos gefunden.</p>
-    } @else if (view.visiblePhotos().length === 0) {
-      <p class="empty">Keine Fotos passen zum gewählten Filter.</p>
-    } @else {
-      <app-photo-grid
-        [photos]="view.visiblePhotos()"
-        [thumbSize]="thumbSize()"
-        (open)="viewerIndex.set($event)"
-      />
+  <div class="content">
+    @if (library.root()) {
+      <app-filter-bar />
     }
-  </main>
+    <main>
+      @if (!library.root()) {
+        <p class="empty">Wähle einen Ordner, um seine Fotos (inkl. Unterordner) einzulesen.</p>
+      } @else if (library.photos().length === 0 && !library.scanning()) {
+        <p class="empty">In diesem Ordner wurden keine JPEG-Fotos gefunden.</p>
+      } @else if (view.visiblePhotos().length === 0) {
+        <p class="empty">Keine Fotos passen zum gewählten Filter.</p>
+      } @else {
+        <app-photo-grid
+          [photos]="view.visiblePhotos()"
+          [thumbSize]="thumbSize()"
+          (open)="viewerIndex.set($event)"
+        />
+      }
+    </main>
+  </div>
 </div>
 
 <footer class="statusbar">
@@ -61,7 +66,7 @@
       {{ scan.unchanged }} unverändert{{ scan.missing ? ', ' + scan.missing + ' fehlen' : '' }}
     </span>
   }
-  @if (view.filter().kind !== 'all') {
+  @if (view.visiblePhotos().length !== library.photos().length) {
     <span>{{ view.visiblePhotos().length }} angezeigt</span>
   }
   @if (selection.count()) {

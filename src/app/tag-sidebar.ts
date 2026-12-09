@@ -3,7 +3,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import { LibraryStore } from './library.store';
 import { SelectionStore } from './selection.store';
 import { TagStore, type TagNode } from './tag.store';
-import { ViewStore, type PhotoFilter } from './view.store';
+import { isAllPhotos } from './photo-query';
+import { ViewStore } from './view.store';
 
 /** Drag payloads: a tag being moved, or photos being tagged. */
 export const TAG_DRAG_TYPE = 'application/x-photo-tags-tag';
@@ -34,16 +35,29 @@ export class TagSidebar {
 
   // ---- Filter ----
 
-  protected isActive(filter: PhotoFilter): boolean {
-    const current = this.view.filter();
-    return (
-      current.kind === filter.kind &&
-      (filter.kind !== 'tag' || (current.kind === 'tag' && current.tagId === filter.tagId))
-    );
-  }
+  protected readonly showingAll = computed(() => isAllPhotos(this.view.filter()));
+  protected readonly showingUntagged = computed(() => this.view.filter().kind === 'untagged');
+  protected readonly included = computed(() => new Set(this.view.includedTags()));
+  protected readonly excluded = computed(() => new Set(this.view.excludedTags()));
 
-  protected setFilter(filter: PhotoFilter): void {
-    this.view.filter.set(filter);
+  /**
+   * Click: show only this tag (click again to show all).
+   * Cmd/Ctrl+click: add to or remove from the filter. Alt+click: exclude (NOT).
+   */
+  protected onTagClick(event: MouseEvent, id: number): void {
+    if (event.altKey) {
+      this.view.toggleExclude(id);
+    } else if (event.metaKey || event.ctrlKey) {
+      this.view.toggleInclude(id);
+    } else if (
+      this.included().has(id) &&
+      this.included().size === 1 &&
+      this.excluded().size === 0
+    ) {
+      this.view.showAll();
+    } else {
+      this.view.showOnly(id);
+    }
   }
 
   // ---- Expand / collapse ----
@@ -118,11 +132,10 @@ export class TagSidebar {
 
   protected async remove(id: number): Promise<void> {
     this.confirmDelete.set(null);
-    const filter = this.view.filter();
-    if (filter.kind === 'tag' && this.tags.descendants().get(id)?.has(filter.tagId)) {
-      this.view.filter.set({ kind: 'all' });
+    const removed = this.tags.descendants().get(id) ?? new Set([id]);
+    if (await this.tags.remove(id)) {
+      for (const tagId of removed) this.view.removeFromFilter(tagId);
     }
-    await this.tags.remove(id);
   }
 
   // ---- Drag & drop: move tags, drop photos onto tags ----
