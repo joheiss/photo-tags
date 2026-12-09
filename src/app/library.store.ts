@@ -1,0 +1,60 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import type { PhotoDto, ScanResult } from '../../shared/api';
+import { PHOTO_TAGS_API } from './photo-tags-api';
+
+/** Holds the current library (root folder and its photos) as signals. */
+@Injectable({ providedIn: 'root' })
+export class LibraryStore {
+  private readonly api = inject(PHOTO_TAGS_API);
+
+  readonly root = signal<string | null>(null);
+  readonly photos = signal<PhotoDto[]>([]);
+  readonly scanning = signal(false);
+  readonly lastScan = signal<ScanResult | null>(null);
+  readonly error = signal<string | null>(null);
+
+  readonly missingCount = computed(() => this.photos().filter((p) => p.missing).length);
+
+  /** Restores the last library and refreshes it from disk. */
+  async init(): Promise<void> {
+    const root = await this.run(() => this.api.getLibraryRoot());
+    if (root) {
+      this.root.set(root);
+      this.photos.set((await this.run(() => this.api.listPhotos())) ?? []);
+      await this.scan(root);
+    }
+  }
+
+  async chooseFolder(): Promise<void> {
+    const folder = await this.run(() => this.api.chooseFolder());
+    if (folder) await this.scan(folder);
+  }
+
+  async rescan(): Promise<void> {
+    const root = this.root();
+    if (root) await this.scan(root);
+  }
+
+  private async scan(root: string): Promise<void> {
+    this.scanning.set(true);
+    try {
+      const result = await this.run(() => this.api.scanFolder(root));
+      if (!result) return;
+      this.root.set(result.root);
+      this.lastScan.set(result);
+      this.photos.set((await this.run(() => this.api.listPhotos())) ?? []);
+    } finally {
+      this.scanning.set(false);
+    }
+  }
+
+  private async run<T>(fn: () => Promise<T>): Promise<T | undefined> {
+    try {
+      this.error.set(null);
+      return await fn();
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : String(err));
+      return undefined;
+    }
+  }
+}

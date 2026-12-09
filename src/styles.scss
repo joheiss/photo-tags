@@ -1,0 +1,19 @@
+:root {
+  --border: #e2e2e5;
+  --surface: #f7f7f8;
+  --muted: #6b6b76;
+  color-scheme: light;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-size: 14px;
+}
+
+body {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  padding: 0.3rem 0.8rem;
+  cursor: pointer;
+}
