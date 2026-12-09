@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { FilterBar } from './filter-bar';
 import { LibraryStore } from './library.store';
 import { PhotoGrid } from './photo-grid';
 import { PhotoViewer } from './photo-viewer';
@@ -9,7 +10,7 @@ import { ViewStore } from './view.store';
 
 @Component({
   selector: 'app-root',
-  imports: [PhotoGrid, PhotoViewer, TagSidebar],
+  imports: [FilterBar, PhotoGrid, PhotoViewer, TagSidebar],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })

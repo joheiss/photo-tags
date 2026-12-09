@@ -53,14 +53,46 @@ describe('TagStore', () => {
 describe('ViewStore', () => {
   it('filters by a tag including all tags below it', async () => {
     const { view } = await setup();
-    view.filter.set({ kind: 'tag', tagId: 1 });
+    view.showOnly(1);
     expect(ids(view.visiblePhotos())).toEqual([1, 2]);
-    view.filter.set({ kind: 'tag', tagId: 2 });
+    view.showOnly(2);
     expect(ids(view.visiblePhotos())).toEqual([1]);
-    view.filter.set({ kind: 'untagged' });
+    view.showUntagged();
     expect(ids(view.visiblePhotos())).toEqual([4]);
-    view.filter.set({ kind: 'all' });
+    view.showAll();
     expect(view.visiblePhotos()).toHaveLength(4);
+  });
+
+  it('combines tags with AND/OR and excludes tags with NOT', async () => {
+    const { view } = await setup();
+    view.toggleInclude(1);
+    view.toggleInclude(4);
+    expect(ids(view.visiblePhotos())).toEqual([1, 2, 3]); // OR is the default
+    view.setMode('and');
+    expect(ids(view.visiblePhotos())).toEqual([2]);
+    view.setMode('or');
+    view.toggleExclude(3); // Rom
+    expect(ids(view.visiblePhotos())).toEqual([2, 3]);
+    expect(view.includedTags()).toEqual([1, 4]);
+    expect(view.excludedTags()).toEqual([3]);
+    view.toggleInclude(3); // moving a tag from NOT to the include list
+    expect(view.excludedTags()).toEqual([]);
+    view.removeFromFilter(1);
+    view.removeFromFilter(3);
+    expect(view.includedTags()).toEqual([4]);
+  });
+
+  it('sorts the visible photos and remembers the sort order', async () => {
+    const { view } = await setup();
+    view.sort.set({ key: 'tag', descending: false });
+    // Familie (2, 3), Urlaub (2 has Urlaub too but Familie sorts first), Urlaub › Italien › Rom (1), untagged (4)
+    expect(ids(view.visiblePhotos())).toEqual([2, 3, 1, 4]);
+    TestBed.tick();
+    expect(JSON.parse(localStorage.getItem('photo-tags.sort')!)).toEqual({
+      key: 'tag',
+      descending: false,
+    });
+    localStorage.removeItem('photo-tags.sort');
   });
 
   it('counts photos per tag including sub-tags, each photo once', async () => {
@@ -96,7 +128,7 @@ describe('ViewStore', () => {
   it('drops hidden photos from the selection when the filter changes', async () => {
     const { view, selection } = await setup();
     selection.selectAll([1, 2, 3, 4]);
-    view.filter.set({ kind: 'tag', tagId: 4 });
+    view.showOnly(4);
     TestBed.tick();
     expect([...selection.selected()].sort()).toEqual([2, 3]);
   });

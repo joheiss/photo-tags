@@ -53,11 +53,25 @@ describe('TagSidebar', () => {
     expect(rows()).toHaveLength(1);
   });
 
-  it('filters by clicking a tag', () => {
-    click(row('Urlaub').querySelector('.name'));
+  it('filters by clicking a tag; Cmd-click adds, Alt-click excludes, a second click resets', () => {
+    const view = TestBed.inject(ViewStore);
+    const name = (n: string) => row(n).querySelector('.name')!;
+    click(name('Urlaub'));
     fixture.detectChanges();
-    expect(TestBed.inject(ViewStore).filter()).toEqual({ kind: 'tag', tagId: 1 });
+    expect(view.includedTags()).toEqual([1]);
     expect(row('Urlaub').classList).toContain('active');
+
+    name('Italien').dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
+    expect(view.includedTags()).toEqual([1, 2]);
+    name('Italien').dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }));
+    fixture.detectChanges();
+    expect(view.excludedTags()).toEqual([2]);
+    expect(row('Italien').classList).toContain('excluded');
+
+    click(name('Urlaub')); // plain click: only Urlaub
+    click(name('Urlaub')); // again: back to all photos
+    expect(view.includedTags()).toEqual([]);
+    expect(view.excludedTags()).toEqual([]);
   });
 
   it('creates a sub-tag inline', async () => {

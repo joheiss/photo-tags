@@ -16,7 +16,7 @@ describe('App', () => {
           takenAt: '2024-07-15T14:30:00',
           tagIds: [2],
         }),
-        testPhoto(2, { fileName: 'start.jpg' }),
+        testPhoto(2, { fileName: 'start.jpg', relPath: 'Zuhause/start.jpg' }),
       ],
       [
         { id: 1, name: 'Urlaub', parentId: null },

@@ -1,0 +1,103 @@
+<div class="filter">
+  @if (untagged()) {
+    <span class="chip">
+      Nur Fotos ohne Tags
+      <button type="button" aria-label="Filter entfernen" (click)="view.showAll()">✕</button>
+    </span>
+  } @else {
+    <span class="label">Mit</span>
+    @if (view.includedTags().length > 1) {
+      <span class="segmented" role="radiogroup" aria-label="Verknüpfung">
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="view.mode() === 'and'"
+          [class.on]="view.mode() === 'and'"
+          title="Fotos, die alle diese Tags haben (UND)"
+          (click)="view.setMode('and')"
+        >
+          allen
+        </button>
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="view.mode() === 'or'"
+          [class.on]="view.mode() === 'or'"
+          title="Fotos, die mindestens eines dieser Tags haben (ODER)"
+          (click)="view.setMode('or')"
+        >
+          einem von
+        </button>
+      </span>
+    }
+    @for (id of view.includedTags(); track id; let last = $last) {
+      <span class="chip include" [title]="'Unter-Tags von ' + tags.path(id) + ' zählen mit'">
+        {{ tags.path(id) }}
+        <button
+          type="button"
+          [attr.aria-label]="tags.path(id) + ' entfernen'"
+          (click)="view.removeFromFilter(id)"
+        >
+          ✕
+        </button>
+      </span>
+      @if (!last) {
+        <span class="op">{{ view.mode() === 'and' ? 'und' : 'oder' }}</span>
+      }
+    }
+    <select
+      aria-label="Tag zum Filter hinzufügen"
+      (change)="onAdd(addInclude, 'include')"
+      #addInclude
+    >
+      <option value="">
+        {{ view.includedTags().length ? '+ Tag' : 'allen Tags (+ Tag wählen)' }}
+      </option>
+      @for (o of available(view.includedTags()); track o.id) {
+        <option [value]="o.id">{{ o.path }}</option>
+      }
+    </select>
+
+    <span class="label">ohne</span>
+    @for (id of view.excludedTags(); track id) {
+      <span class="chip exclude">
+        {{ tags.path(id) }}
+        <button
+          type="button"
+          [attr.aria-label]="tags.path(id) + ' nicht mehr ausschließen'"
+          (click)="view.removeFromFilter(id)"
+        >
+          ✕
+        </button>
+      </span>
+    }
+    <select aria-label="Tag ausschließen" (change)="onAdd(addExclude, 'exclude')" #addExclude>
+      <option value="">{{ view.excludedTags().length ? '+ Tag' : '– (Tag ausschließen)' }}</option>
+      @for (o of available(view.excludedTags()); track o.id) {
+        <option [value]="o.id">{{ o.path }}</option>
+      }
+    </select>
+  }
+
+  @if (hasConditions()) {
+    <button type="button" class="reset" (click)="view.showAll()">Zurücksetzen</button>
+  }
+</div>
+
+<div class="sort">
+  <label for="sort-key">Sortieren nach</label>
+  <select id="sort-key" #sortKey (change)="onSortKey(sortKey)">
+    @for (o of sortOptions; track o.key) {
+      <option [value]="o.key" [selected]="view.sort().key === o.key">{{ o.label }}</option>
+    }
+  </select>
+  <button
+    type="button"
+    class="direction"
+    [title]="view.sort().descending ? 'Absteigend' : 'Aufsteigend'"
+    [attr.aria-label]="view.sort().descending ? 'Absteigend sortiert' : 'Aufsteigend sortiert'"
+    (click)="toggleDirection()"
+  >
+    {{ view.sort().descending ? '↓' : '↑' }}
+  </button>
+</div>
