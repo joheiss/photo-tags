@@ -1,0 +1,70 @@
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: rgb(18 18 20 / 96%);
+  color: #f2f2f4;
+  outline: none;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 1rem;
+}
+
+.info {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+
+  span {
+    color: #a8a8b3;
+  }
+}
+
+button {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.2;
+    cursor: default;
+  }
+}
+
+.close {
+  font-size: 1.2rem;
+}
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.5rem 1rem;
+
+  img {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.nav {
+  font-size: 3rem;
+  padding: 0 0.5rem;
+}
+
+.missing {
+  flex: 1;
+  text-align: center;
+  color: #a8a8b3;
+}

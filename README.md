@@ -25,8 +25,18 @@ npm run typecheck
 | `src/` | Angular-Oberfläche |
 | `scripts/build-electron.mjs` | Bündelt Main- und Preload-Skript mit esbuild nach `dist-electron/` |
 
-Die Datenbank liegt unter `~/Library/Application Support/photo-tags/photo-tags.sqlite`.
+Die Datenbank liegt unter `~/Library/Application Support/photo-tags/photo-tags.sqlite`,
+Vorschaubilder (max. 400 px) unter `…/photo-tags/thumbnails/`.
 Die Fotos selbst werden nie verändert, Tags stehen nur in der Datenbank.
+
+Die Oberfläche lädt Bilder über das eigene Protokoll `photo://full/<id>` bzw. `photo://thumb/<id>`.
+Es liefert nur Fotos aus, die in der Datenbank stehen, also keine beliebigen Dateien.
+
+## Bedienung
+
+- Klick wählt ein Foto, Shift-Klick einen Bereich, Cmd-Klick fügt hinzu oder entfernt, Cmd+A wählt alle, Esc hebt die Auswahl auf
+- Doppelklick oder Enter öffnet die Großansicht; ← → blättern, Esc schließt
+- Der Regler „Größe“ ändert die Vorschaugröße
 
 ## Datenmodell
 

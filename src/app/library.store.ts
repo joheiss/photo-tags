@@ -1,11 +1,13 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type { PhotoDto, ScanResult } from '../../shared/api';
 import { PHOTO_TAGS_API } from './photo-tags-api';
+import { SelectionStore } from './selection.store';
 
 /** Holds the current library (root folder and its photos) as signals. */
 @Injectable({ providedIn: 'root' })
 export class LibraryStore {
   private readonly api = inject(PHOTO_TAGS_API);
+  private readonly selection = inject(SelectionStore);
 
   readonly root = signal<string | null>(null);
   readonly photos = signal<PhotoDto[]>([]);
@@ -20,7 +22,7 @@ export class LibraryStore {
     const root = await this.run(() => this.api.getLibraryRoot());
     if (root) {
       this.root.set(root);
-      this.photos.set((await this.run(() => this.api.listPhotos())) ?? []);
+      await this.loadPhotos();
       await this.scan(root);
     }
   }
@@ -42,10 +44,16 @@ export class LibraryStore {
       if (!result) return;
       this.root.set(result.root);
       this.lastScan.set(result);
-      this.photos.set((await this.run(() => this.api.listPhotos())) ?? []);
+      await this.loadPhotos();
     } finally {
       this.scanning.set(false);
     }
+  }
+
+  private async loadPhotos(): Promise<void> {
+    const photos = (await this.run(() => this.api.listPhotos())) ?? [];
+    this.photos.set(photos);
+    this.selection.retain(photos.map((p) => p.id));
   }
 
   private async run<T>(fn: () => Promise<T>): Promise<T | undefined> {

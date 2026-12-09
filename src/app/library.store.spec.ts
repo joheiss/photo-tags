@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type { PhotoDto, PhotoTagsApi, ScanResult } from '../../shared/api';
 import { LibraryStore } from './library.store';
 import { PHOTO_TAGS_API } from './photo-tags-api';
+import { SelectionStore } from './selection.store';
 
 const photo = (id: number, missing = false): PhotoDto => ({
   id,
@@ -10,10 +11,19 @@ const photo = (id: number, missing = false): PhotoDto => ({
   fileName: `${id}.jpg`,
   sizeBytes: 1000,
   takenAt: null,
+  orientation: 1,
+  version: 1,
   missing,
 });
 
-const scanResult: ScanResult = { root: '/fotos', added: 2, updated: 0, unchanged: 0, missing: 1, total: 2 };
+const scanResult: ScanResult = {
+  root: '/fotos',
+  added: 2,
+  updated: 0,
+  unchanged: 0,
+  missing: 1,
+  total: 2,
+};
 
 function setup(overrides: Partial<PhotoTagsApi> = {}) {
   const api: PhotoTagsApi = {
@@ -57,6 +67,15 @@ describe('LibraryStore', () => {
     const { api, store } = setup({ chooseFolder: vi.fn(async () => null) });
     await store.chooseFolder();
     expect(api.scanFolder).not.toHaveBeenCalled();
+  });
+
+  it('drops selected photos that disappeared', async () => {
+    const { api, store } = setup();
+    const selection = TestBed.inject(SelectionStore);
+    selection.selectAll([1, 2, 42]);
+    await store.chooseFolder();
+    expect(api.listPhotos).toHaveBeenCalled();
+    expect([...selection.selected()].sort()).toEqual([1, 2]);
   });
 
   it('shows errors from the main process', async () => {
