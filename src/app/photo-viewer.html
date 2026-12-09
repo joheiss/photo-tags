@@ -6,6 +6,9 @@
       <span>{{ photo().takenAt | date: 'dd.MM.yyyy HH:mm' }}</span>
     }
     <span>{{ index() + 1 }} / {{ photos().length }}</span>
+    @for (path of tagPaths(); track path) {
+      <span class="tag">{{ path }}</span>
+    }
   </div>
   <button type="button" class="close" (click)="closed.emit()" aria-label="Schließen">✕</button>
 </header>

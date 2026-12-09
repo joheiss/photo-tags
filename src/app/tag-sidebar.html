@@ -1,0 +1,171 @@
+<nav class="filters">
+  <button
+    type="button"
+    [class.active]="isActive({ kind: 'all' })"
+    (click)="setFilter({ kind: 'all' })"
+  >
+    <span class="label">Alle Fotos</span>
+    <span class="count">{{ library.photos().length }}</span>
+  </button>
+  <button
+    type="button"
+    [class.active]="isActive({ kind: 'untagged' })"
+    (click)="setFilter({ kind: 'untagged' })"
+  >
+    <span class="label">Ohne Tags</span>
+    <span class="count">{{ view.untaggedCount() }}</span>
+  </button>
+</nav>
+
+<header
+  class="tags-header"
+  [class.drop]="dropTarget() === 'root'"
+  (dragover)="onDragOver($event, 'root')"
+  (dragleave)="onDragLeave('root')"
+  (drop)="onDrop($event, 'root')"
+>
+  <h2>Tags</h2>
+  <button
+    type="button"
+    class="icon"
+    title="Neues Tag"
+    aria-label="Neues Tag"
+    (click)="startCreate(null)"
+  >
+    ＋
+  </button>
+</header>
+
+@if (hasSelection()) {
+  <p class="hint">
+    Häkchen setzen oder entfernen, um Tags für {{ selection.count() }} ausgewählte Fotos zu ändern.
+  </p>
+}
+
+<ul class="tree" role="tree">
+  <ng-container *ngTemplateOutlet="nodes; context: { $implicit: tags.tree(), parentId: null }" />
+</ul>
+
+@if (tags.tags().length === 0 && !editing()) {
+  <p class="hint">Noch keine Tags. Lege mit ＋ das erste an.</p>
+}
+
+<ng-template #nodes let-list let-parentId="parentId">
+  @for (node of list; track node.tag.id) {
+    <li
+      role="treeitem"
+      [attr.aria-expanded]="node.children.length ? !collapsed().has(node.tag.id) : null"
+    >
+      <div
+        class="row"
+        [class.active]="isActive({ kind: 'tag', tagId: node.tag.id })"
+        [class.drop]="dropTarget() === node.tag.id"
+        draggable="true"
+        (dragstart)="onTagDragStart($event, node.tag.id)"
+        (dragover)="onDragOver($event, node.tag.id)"
+        (dragleave)="onDragLeave(node.tag.id)"
+        (drop)="onDrop($event, node.tag.id)"
+      >
+        <button
+          type="button"
+          class="twisty"
+          [class.hidden]="!node.children.length"
+          [attr.aria-label]="collapsed().has(node.tag.id) ? 'Aufklappen' : 'Zuklappen'"
+          (click)="toggleCollapsed(node.tag.id)"
+        >
+          {{ collapsed().has(node.tag.id) ? '▸' : '▾' }}
+        </button>
+
+        @if (hasSelection()) {
+          <input
+            type="checkbox"
+            [checked]="view.selectionTagState().get(node.tag.id) === 'all'"
+            [indeterminate]="view.selectionTagState().get(node.tag.id) === 'some'"
+            [attr.aria-label]="'Tag ' + node.tag.name + ' für Auswahl'"
+            (click)="$event.preventDefault(); view.toggleTagOnSelection(node.tag.id)"
+          />
+        }
+
+        @if (isRenaming(node.tag.id)) {
+          <input
+            #editInput
+            class="edit"
+            [value]="node.tag.name"
+            (keydown)="onEditKeydown($event, editInput)"
+            (blur)="editing.set(null)"
+          />
+        } @else {
+          <button
+            type="button"
+            class="name"
+            [title]="tags.path(node.tag.id)"
+            (click)="setFilter({ kind: 'tag', tagId: node.tag.id })"
+            (dblclick)="startRename(node.tag.id)"
+          >
+            {{ node.tag.name }}
+          </button>
+          <span class="count">{{ view.tagCounts().get(node.tag.id) ?? 0 }}</span>
+
+          @if (confirmDelete() === node.tag.id) {
+            <span class="confirm">
+              Löschen?
+              <button type="button" class="danger" (click)="remove(node.tag.id)">Ja</button>
+              <button type="button" (click)="confirmDelete.set(null)">Nein</button>
+            </span>
+          } @else {
+            <span class="actions">
+              <button
+                type="button"
+                class="icon"
+                title="Unter-Tag anlegen"
+                aria-label="Unter-Tag anlegen"
+                (click)="startCreate(node.tag.id)"
+              >
+                ＋
+              </button>
+              <button
+                type="button"
+                class="icon"
+                title="Umbenennen"
+                aria-label="Umbenennen"
+                (click)="startRename(node.tag.id)"
+              >
+                ✎
+              </button>
+              <button
+                type="button"
+                class="icon"
+                title="Löschen"
+                aria-label="Löschen"
+                (click)="confirmDelete.set(node.tag.id)"
+              >
+                🗑
+              </button>
+            </span>
+          }
+        }
+      </div>
+
+      @if (
+        (node.children.length || isCreatingUnder(node.tag.id)) && !collapsed().has(node.tag.id)
+      ) {
+        <ul role="group">
+          <ng-container
+            *ngTemplateOutlet="nodes; context: { $implicit: node.children, parentId: node.tag.id }"
+          />
+        </ul>
+      }
+    </li>
+  }
+  @if (isCreatingUnder(parentId)) {
+    <li class="new">
+      <input
+        #editInput
+        class="edit"
+        placeholder="Name des Tags"
+        (keydown)="onEditKeydown($event, editInput)"
+        (blur)="editing.set(null)"
+      />
+    </li>
+  }
+</ng-template>

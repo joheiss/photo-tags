@@ -1,9 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import { PhotoGrid } from './photo-grid';
 import { SelectionStore } from './selection.store';
-import { testPhoto } from './test-photos';
+import { PHOTO_TAGS_API } from './photo-tags-api';
+import { fakeApi, testPhoto } from './test-photos';
 
 describe('PhotoGrid', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: PHOTO_TAGS_API, useValue: fakeApi([]) }],
+    });
+  });
+
   function render(
     photos = [testPhoto(1), testPhoto(2, { orientation: 6 }), testPhoto(3, { missing: true })],
   ) {

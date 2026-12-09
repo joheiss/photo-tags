@@ -19,6 +19,21 @@ export interface PhotoDto {
   version: number;
   /** True if the file was not found during the last scan. */
   missing: boolean;
+  /** Tags assigned directly to this photo (not their parents). */
+  tagIds: number[];
+}
+
+export interface TagDto {
+  id: number;
+  name: string;
+  /** null for top-level tags. */
+  parentId: number | null;
+}
+
+/** Changes the tags of several photos at once. */
+export interface TagAssignment {
+  photoIds: number[];
+  tagIds: number[];
 }
 
 /** Custom protocol serving photo files to the renderer: photo://full/<id>, photo://thumb/<id>. */
@@ -42,6 +57,16 @@ export interface PhotoTagsApi {
   scanFolder(root: string): Promise<ScanResult>;
   /** All photos below the current library root. */
   listPhotos(): Promise<PhotoDto[]>;
+
+  listTags(): Promise<TagDto[]>;
+  createTag(name: string, parentId: number | null): Promise<TagDto>;
+  renameTag(id: number, name: string): Promise<void>;
+  /** Moves a tag (with its children) below another tag, or to the top level with null. */
+  moveTag(id: number, parentId: number | null): Promise<void>;
+  /** Deletes a tag, its children and all their assignments. */
+  deleteTag(id: number): Promise<void>;
+  assignTags(assignment: TagAssignment): Promise<void>;
+  unassignTags(assignment: TagAssignment): Promise<void>;
 }
 
 export const IPC_CHANNELS = {
@@ -49,4 +74,11 @@ export const IPC_CHANNELS = {
   getLibraryRoot: 'library:get-root',
   scanFolder: 'library:scan',
   listPhotos: 'photos:list',
+  listTags: 'tags:list',
+  createTag: 'tags:create',
+  renameTag: 'tags:rename',
+  moveTag: 'tags:move',
+  deleteTag: 'tags:delete',
+  assignTags: 'tags:assign',
+  unassignTags: 'tags:unassign',
 } as const satisfies Record<keyof PhotoTagsApi, string>;

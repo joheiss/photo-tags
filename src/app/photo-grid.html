@@ -4,6 +4,8 @@
     [class.selected]="selection.isSelected(photo.id)"
     [class.missing]="photo.missing"
     [title]="photo.relPath"
+    draggable="true"
+    (dragstart)="onDragStart($event, photo)"
     (click)="onPhotoClick($event, photo)"
     (dblclick)="onPhotoDblClick(i)"
   >
@@ -22,5 +24,16 @@
       }
     </div>
     <figcaption>{{ photo.fileName }}</figcaption>
+    @if (photo.tagIds.length) {
+      @let names = tagNames(photo);
+      <div class="chips" [title]="tagTitle(photo)">
+        @for (name of names.shown; track name) {
+          <span class="chip">{{ name }}</span>
+        }
+        @if (names.more) {
+          <span class="chip more">+{{ names.more }}</span>
+        }
+      </div>
+    }
   </figure>
 }

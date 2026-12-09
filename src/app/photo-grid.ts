@@ -2,6 +2,8 @@ import { Component, computed, inject, input, output } from '@angular/core';
 import type { PhotoDto } from '../../shared/api';
 import { orientationTransform, thumbUrl } from './photo-url';
 import { SelectionStore } from './selection.store';
+import { PHOTOS_DRAG_TYPE } from './tag-sidebar';
+import { TagStore } from './tag.store';
 
 const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
 
@@ -23,6 +25,7 @@ export class PhotoGrid {
   readonly open = output<number>();
 
   protected readonly selection = inject(SelectionStore);
+  private readonly tags = inject(TagStore);
   protected readonly thumbUrl = thumbUrl;
   protected readonly orientationTransform = orientationTransform;
 
@@ -34,6 +37,35 @@ export class PhotoGrid {
       range: event.shiftKey,
       toggle: isMac ? event.metaKey : event.ctrlKey,
     });
+  }
+
+  /** Tag names shown on a tile, at most `max`, sorted by name. */
+  protected tagNames(photo: PhotoDto, max = 3): { shown: string[]; more: number } {
+    const byId = this.tags.byId();
+    const names = photo.tagIds
+      .map((id) => byId.get(id)?.name)
+      .filter((n): n is string => !!n)
+      .sort((a, b) => a.localeCompare(b));
+    return { shown: names.slice(0, max), more: Math.max(0, names.length - max) };
+  }
+
+  protected tagTitle(photo: PhotoDto): string {
+    return photo.tagIds
+      .map((id) => this.tags.path(id))
+      .sort()
+      .join('\n');
+  }
+
+  /** Dragging photos onto a tag in the sidebar tags them. */
+  protected onDragStart(event: DragEvent, photo: PhotoDto): void {
+    if (!this.selection.isSelected(photo.id)) {
+      this.selection.click(photo.id, this.order(), { range: false, toggle: false });
+    }
+    const ids = this.photos()
+      .filter((p) => this.selection.isSelected(p.id))
+      .map((p) => p.id);
+    event.dataTransfer?.setData(PHOTOS_DRAG_TYPE, ids.join(','));
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
   }
 
   protected onPhotoDblClick(index: number): void {

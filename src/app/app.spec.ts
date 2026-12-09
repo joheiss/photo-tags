@@ -2,31 +2,27 @@ import { TestBed } from '@angular/core/testing';
 import type { PhotoTagsApi } from '../../shared/api';
 import { App } from './app';
 import { PHOTO_TAGS_API } from './photo-tags-api';
-import { testPhoto } from './test-photos';
+import { fakeApi, testPhoto } from './test-photos';
 
 describe('App', () => {
-  const api: PhotoTagsApi = {
-    chooseFolder: async () => null,
-    getLibraryRoot: async () => '/fotos',
-    scanFolder: async () => ({
-      root: '/fotos',
-      added: 2,
-      updated: 0,
-      unchanged: 0,
-      missing: 0,
-      total: 2,
-    }),
-    listPhotos: async () => [
-      testPhoto(1, {
-        relPath: 'Urlaub/rom.jpg',
-        fileName: 'rom.jpg',
-        takenAt: '2024-07-15T14:30:00',
-      }),
-      testPhoto(2, { fileName: 'start.jpg' }),
-    ],
-  };
+  let api: PhotoTagsApi;
 
   beforeEach(async () => {
+    api = fakeApi(
+      [
+        testPhoto(1, {
+          relPath: 'Urlaub/rom.jpg',
+          fileName: 'rom.jpg',
+          takenAt: '2024-07-15T14:30:00',
+          tagIds: [2],
+        }),
+        testPhoto(2, { fileName: 'start.jpg' }),
+      ],
+      [
+        { id: 1, name: 'Urlaub', parentId: null },
+        { id: 2, name: 'Italien', parentId: 1 },
+      ],
+    );
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [{ provide: PHOTO_TAGS_API, useValue: api }],
@@ -78,5 +74,19 @@ describe('App', () => {
     fixture.detectChanges();
     expect(el.querySelectorAll('.tile.selected')).toHaveLength(2);
     expect(el.querySelector('.statusbar .selected')?.textContent).toContain('2 ausgewählt');
+  });
+
+  it('filters the grid by a parent tag and shows tag chips', async () => {
+    const { fixture, el } = await render();
+    expect(el.querySelector('.tile .chip')?.textContent).toContain('Italien');
+    const urlaub = [...el.querySelectorAll('app-tag-sidebar .name')].find(
+      (n) => n.textContent?.trim() === 'Urlaub',
+    )!;
+    urlaub.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect([...el.querySelectorAll('.tile figcaption')].map((f) => f.textContent?.trim())).toEqual([
+      'rom.jpg',
+    ]);
+    expect(el.querySelector('.statusbar')?.textContent).toContain('1 angezeigt');
   });
 });

@@ -38,6 +38,14 @@ Es liefert nur Fotos aus, die in der Datenbank stehen, also keine beliebigen Dat
 - Doppelklick oder Enter öffnet die Großansicht; ← → blättern, Esc schließt
 - Der Regler „Größe“ ändert die Vorschaugröße
 
+### Tags
+
+- In der Seitenleiste legt ＋ ein Tag an, ＋ an einem Tag ein Unter-Tag. ✎ oder ein Doppelklick benennt um, 🗑 löscht (samt Unter-Tags und Zuweisungen, nach Rückfrage)
+- Tags per Drag & Drop auf ein anderes Tag ziehen, um sie zu verschieben, oder auf die Überschrift „Tags“, um sie auf die oberste Ebene zu holen
+- Sind Fotos ausgewählt, steht vor jedem Tag ein Häkchen: ☑ = alle ausgewählten Fotos haben das Tag, ▬ = nur einige. Ein Klick setzt das Tag für alle bzw. entfernt es von allen
+- Ausgewählte Fotos lassen sich auch auf ein Tag ziehen. Ein neues Tag, das bei bestehender Auswahl angelegt wird, wird den ausgewählten Fotos gleich zugewiesen
+- Ein Klick auf ein Tag filtert danach, Unter-Tags eingeschlossen („Urlaub“ zeigt auch „Urlaub › Italien“). „Ohne Tags“ zeigt alle noch ungetaggten Fotos
+
 ## Datenmodell
 
 - `photos`: ein Eintrag pro JPEG (Pfad, relativer Pfad, Größe, Änderungszeit, EXIF-Aufnahmedatum, `missing`-Flag)

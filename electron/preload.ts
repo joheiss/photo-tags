@@ -1,11 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { IPC_CHANNELS, type PhotoTagsApi } from '../shared/api';
 
-const api: PhotoTagsApi = {
-  chooseFolder: () => ipcRenderer.invoke(IPC_CHANNELS.chooseFolder),
-  getLibraryRoot: () => ipcRenderer.invoke(IPC_CHANNELS.getLibraryRoot),
-  scanFolder: (root) => ipcRenderer.invoke(IPC_CHANNELS.scanFolder, root),
-  listPhotos: () => ipcRenderer.invoke(IPC_CHANNELS.listPhotos),
-};
+const invoke =
+  <K extends keyof PhotoTagsApi>(name: K) =>
+  (...args: Parameters<PhotoTagsApi[K]>) =>
+    ipcRenderer.invoke(IPC_CHANNELS[name], ...args);
+
+const api = Object.fromEntries(
+  (Object.keys(IPC_CHANNELS) as (keyof PhotoTagsApi)[]).map((name) => [name, invoke(name)]),
+) as unknown as PhotoTagsApi;
 
 contextBridge.exposeInMainWorld('photoTags', api);
