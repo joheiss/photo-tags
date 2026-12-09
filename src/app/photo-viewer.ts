@@ -11,6 +11,7 @@ import {
 import { DatePipe } from '@angular/common';
 import type { PhotoDto } from '../../shared/api';
 import { fullUrl } from './photo-url';
+import { TagStore } from './tag.store';
 
 /** Full-size view of one photo, with arrow-key navigation through the list. */
 @Component({
@@ -33,6 +34,12 @@ export class PhotoViewer {
 
   protected readonly photo = computed(() => this.photos()[this.index()]);
   protected readonly fullUrl = fullUrl;
+  private readonly tagStore = inject(TagStore);
+  protected readonly tagPaths = computed(() =>
+    this.photo()
+      .tagIds.map((id) => this.tagStore.path(id))
+      .sort((a, b) => a.localeCompare(b)),
+  );
   protected readonly hasPrev = computed(() => this.index() > 0);
   protected readonly hasNext = computed(() => this.index() < this.photos().length - 1);
 

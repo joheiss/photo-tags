@@ -11,6 +11,7 @@ describe('photo-url', () => {
     orientation: 1,
     version: 123,
     missing: false,
+    tagIds: [],
   };
 
   it('builds versioned URLs', () => {

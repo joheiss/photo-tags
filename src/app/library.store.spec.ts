@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import type { PhotoDto, PhotoTagsApi, ScanResult } from '../../shared/api';
-import { LibraryStore } from './library.store';
+import { LibraryStore, userMessage } from './library.store';
 import { PHOTO_TAGS_API } from './photo-tags-api';
 import { SelectionStore } from './selection.store';
+import { fakeApi } from './test-photos';
 
 const photo = (id: number, missing = false): PhotoDto => ({
   id,
@@ -14,6 +15,7 @@ const photo = (id: number, missing = false): PhotoDto => ({
   orientation: 1,
   version: 1,
   missing,
+  tagIds: [],
 });
 
 const scanResult: ScanResult = {
@@ -27,6 +29,7 @@ const scanResult: ScanResult = {
 
 function setup(overrides: Partial<PhotoTagsApi> = {}) {
   const api: PhotoTagsApi = {
+    ...fakeApi([]),
     chooseFolder: vi.fn(async () => '/fotos'),
     getLibraryRoot: vi.fn(async () => null),
     scanFolder: vi.fn(async () => scanResult),
@@ -76,6 +79,13 @@ describe('LibraryStore', () => {
     await store.chooseFolder();
     expect(api.listPhotos).toHaveBeenCalled();
     expect([...selection.selected()].sort()).toEqual([1, 2]);
+  });
+
+  it("strips Electron's prefix from error messages", () => {
+    expect(
+      userMessage(new Error("Error invoking remote method 'tags:create': UserError: Name fehlt")),
+    ).toBe('Name fehlt');
+    expect(userMessage(new Error('Plain'))).toBe('Plain');
   });
 
   it('shows errors from the main process', async () => {

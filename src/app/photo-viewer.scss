@@ -18,11 +18,20 @@ header {
 
 .info {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
   align-items: baseline;
 
   span {
     color: #a8a8b3;
+  }
+
+  .tag {
+    padding: 0 0.5rem;
+    border-radius: 0.6rem;
+    background: rgb(255 255 255 / 12%);
+    color: #e2e2e8;
+    font-size: 0.8rem;
   }
 }
 

@@ -50,19 +50,27 @@ export class LibraryStore {
     }
   }
 
-  private async loadPhotos(): Promise<void> {
+  /** Reloads the photo list from the database (e.g. after tags changed). */
+  async loadPhotos(): Promise<void> {
     const photos = (await this.run(() => this.api.listPhotos())) ?? [];
     this.photos.set(photos);
     this.selection.retain(photos.map((p) => p.id));
   }
 
-  private async run<T>(fn: () => Promise<T>): Promise<T | undefined> {
+  /** Runs an API call; on failure shows the error and resolves to undefined. */
+  async run<T>(fn: () => Promise<T>): Promise<T | undefined> {
     try {
       this.error.set(null);
       return await fn();
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : String(err));
+      this.error.set(userMessage(err));
       return undefined;
     }
   }
+}
+
+/** Strips Electron's "Error invoking remote method 'x': Error: " prefix. */
+export function userMessage(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err);
+  return message.replace(/^Error invoking remote method '[^']*': (?:\w*Error: )?/, '');
 }

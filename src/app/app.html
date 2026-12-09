@@ -23,22 +23,34 @@
 </header>
 
 @if (library.error(); as error) {
-  <p class="error" role="alert">{{ error }}</p>
+  <p class="error" role="alert">
+    {{ error }}
+    <button type="button" aria-label="Meldung schließen" (click)="library.error.set(null)">
+      ✕
+    </button>
+  </p>
 }
 
-<main>
-  @if (!library.root()) {
-    <p class="empty">Wähle einen Ordner, um seine Fotos (inkl. Unterordner) einzulesen.</p>
-  } @else if (library.photos().length === 0 && !library.scanning()) {
-    <p class="empty">In diesem Ordner wurden keine JPEG-Fotos gefunden.</p>
-  } @else {
-    <app-photo-grid
-      [photos]="library.photos()"
-      [thumbSize]="thumbSize()"
-      (open)="viewerIndex.set($event)"
-    />
+<div class="body">
+  @if (library.root()) {
+    <app-tag-sidebar />
   }
-</main>
+  <main>
+    @if (!library.root()) {
+      <p class="empty">Wähle einen Ordner, um seine Fotos (inkl. Unterordner) einzulesen.</p>
+    } @else if (library.photos().length === 0 && !library.scanning()) {
+      <p class="empty">In diesem Ordner wurden keine JPEG-Fotos gefunden.</p>
+    } @else if (view.visiblePhotos().length === 0) {
+      <p class="empty">Keine Fotos passen zum gewählten Filter.</p>
+    } @else {
+      <app-photo-grid
+        [photos]="view.visiblePhotos()"
+        [thumbSize]="thumbSize()"
+        (open)="viewerIndex.set($event)"
+      />
+    }
+  </main>
+</div>
 
 <footer class="statusbar">
   @if (library.scanning()) {
@@ -49,6 +61,9 @@
       {{ scan.unchanged }} unverändert{{ scan.missing ? ', ' + scan.missing + ' fehlen' : '' }}
     </span>
   }
+  @if (view.filter().kind !== 'all') {
+    <span>{{ view.visiblePhotos().length }} angezeigt</span>
+  }
   @if (selection.count()) {
     <span class="selected">{{ selection.count() }} ausgewählt</span>
   }
@@ -56,7 +71,7 @@
 
 @if (viewerIndex() !== null) {
   <app-photo-viewer
-    [photos]="library.photos()"
+    [photos]="view.visiblePhotos()"
     [index]="viewerIndex()!"
     (indexChange)="viewerIndex.set($event)"
     (closed)="viewerIndex.set(null)"

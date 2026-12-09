@@ -1,5 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
-import type { PhotoDto } from '../shared/api';
+import type { PhotoDto, TagAssignment, TagDto } from '../shared/api';
+
+/** An error whose message can be shown to the user as is. */
+export class UserError extends Error {}
 
 /** Each entry upgrades the schema by one version. Never edit an entry once released. */
 const MIGRATIONS: string[] = [
@@ -63,6 +66,7 @@ interface PhotoRow {
   orientation: number;
   mtime_ms: number;
   missing: number;
+  tag_ids: string | null;
 }
 
 export class PhotoDatabase {
@@ -158,7 +162,8 @@ export class PhotoDatabase {
   listPhotos(root: string): PhotoDto[] {
     const rows = this.db
       .prepare(
-        `SELECT id, path, rel_path, file_name, size_bytes, taken_at, orientation, mtime_ms, missing
+        `SELECT id, path, rel_path, file_name, size_bytes, taken_at, orientation, mtime_ms, missing,
+                (SELECT group_concat(tag_id) FROM photo_tags WHERE photo_id = photos.id) AS tag_ids
          FROM photos WHERE path LIKE ? ESCAPE '\\'
          ORDER BY rel_path COLLATE NOCASE`,
       )
@@ -173,6 +178,7 @@ export class PhotoDatabase {
       orientation: r.orientation,
       version: r.mtime_ms,
       missing: r.missing === 1,
+      tagIds: r.tag_ids ? r.tag_ids.split(',').map(Number) : [],
     }));
   }
 
@@ -183,6 +189,105 @@ export class PhotoDatabase {
       .get(id) as { path: string; mtime_ms: number; missing: number } | undefined;
     return row ? { path: row.path, version: row.mtime_ms, missing: row.missing === 1 } : null;
   }
+
+  // ---- Tags -------------------------------------------------------------
+
+  listTags(): TagDto[] {
+    const rows = this.db
+      .prepare('SELECT id, name, parent_id FROM tags ORDER BY name COLLATE NOCASE')
+      .all() as { id: number; name: string; parent_id: number | null }[];
+    return rows.map((r) => ({ id: r.id, name: r.name, parentId: r.parent_id }));
+  }
+
+  createTag(name: string, parentId: number | null): TagDto {
+    const clean = cleanTagName(name);
+    if (parentId !== null) this.requireTag(parentId);
+    const result = this.withUniqueCheck(() =>
+      this.db.prepare('INSERT INTO tags (name, parent_id) VALUES (?, ?)').run(clean, parentId),
+    );
+    return { id: Number(result.lastInsertRowid), name: clean, parentId };
+  }
+
+  renameTag(id: number, name: string): void {
+    const clean = cleanTagName(name);
+    this.requireTag(id);
+    this.withUniqueCheck(() =>
+      this.db.prepare('UPDATE tags SET name = ? WHERE id = ?').run(clean, id),
+    );
+  }
+
+  moveTag(id: number, parentId: number | null): void {
+    this.requireTag(id);
+    if (parentId !== null) {
+      this.requireTag(parentId);
+      if (this.descendantIds(id).includes(parentId)) {
+        throw new UserError(
+          'Ein Tag kann nicht unter sich selbst oder eines seiner Unter-Tags verschoben werden.',
+        );
+      }
+    }
+    this.withUniqueCheck(() =>
+      this.db.prepare('UPDATE tags SET parent_id = ? WHERE id = ?').run(parentId, id),
+    );
+  }
+
+  deleteTag(id: number): void {
+    this.db.prepare('DELETE FROM tags WHERE id = ?').run(id);
+  }
+
+  /** The tag itself and everything below it. */
+  descendantIds(id: number): number[] {
+    const rows = this.db
+      .prepare(
+        `WITH RECURSIVE sub(id) AS (
+           SELECT ? UNION ALL SELECT t.id FROM tags t JOIN sub ON t.parent_id = sub.id
+         ) SELECT id FROM sub`,
+      )
+      .all(id) as { id: number }[];
+    return rows.map((r) => r.id);
+  }
+
+  assignTags({ photoIds, tagIds }: TagAssignment): void {
+    const insert = this.db.prepare(
+      'INSERT OR IGNORE INTO photo_tags (photo_id, tag_id) VALUES (?, ?)',
+    );
+    this.transaction(() => {
+      for (const photoId of photoIds) for (const tagId of tagIds) insert.run(photoId, tagId);
+    });
+  }
+
+  unassignTags({ photoIds, tagIds }: TagAssignment): void {
+    const remove = this.db.prepare('DELETE FROM photo_tags WHERE photo_id = ? AND tag_id = ?');
+    this.transaction(() => {
+      for (const photoId of photoIds) for (const tagId of tagIds) remove.run(photoId, tagId);
+    });
+  }
+
+  private requireTag(id: number): void {
+    if (!this.db.prepare('SELECT 1 FROM tags WHERE id = ?').get(id)) {
+      throw new UserError('Dieses Tag gibt es nicht mehr.');
+    }
+  }
+
+  private withUniqueCheck<T>(fn: () => T): T {
+    try {
+      return fn();
+    } catch (err) {
+      if (err instanceof Error && /UNIQUE constraint failed/.test(err.message)) {
+        throw new UserError('Auf dieser Ebene gibt es schon ein Tag mit diesem Namen.');
+      }
+      throw err;
+    }
+  }
+}
+
+function cleanTagName(name: string): string {
+  const clean = String(name ?? '')
+    .trim()
+    .replace(/\s+/g, ' ');
+  if (!clean) throw new UserError('Der Tag-Name darf nicht leer sein.');
+  if (clean.length > 100) throw new UserError('Der Tag-Name ist zu lang (max. 100 Zeichen).');
+  return clean;
 }
 
 /** LIKE pattern matching every path inside `dir` (escapes %, _ and \). */
