@@ -1,0 +1,26 @@
+@for (photo of photos(); track photo.id; let i = $index) {
+  <figure
+    class="tile"
+    [class.selected]="selection.isSelected(photo.id)"
+    [class.missing]="photo.missing"
+    [title]="photo.relPath"
+    (click)="onPhotoClick($event, photo)"
+    (dblclick)="onPhotoDblClick(i)"
+  >
+    <div class="frame">
+      @if (photo.missing) {
+        <span class="placeholder">Datei fehlt</span>
+      } @else {
+        <img
+          [src]="thumbUrl(photo)"
+          [alt]="photo.fileName"
+          [style.transform]="orientationTransform(photo.orientation)"
+          loading="lazy"
+          decoding="async"
+          draggable="false"
+        />
+      }
+    </div>
+    <figcaption>{{ photo.fileName }}</figcaption>
+  </figure>
+}

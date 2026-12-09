@@ -1,0 +1,37 @@
+<header>
+  <div class="info">
+    <strong>{{ photo().fileName }}</strong>
+    <span>{{ photo().relPath.split('/').slice(0, -1).join(' / ') }}</span>
+    @if (photo().takenAt) {
+      <span>{{ photo().takenAt | date: 'dd.MM.yyyy HH:mm' }}</span>
+    }
+    <span>{{ index() + 1 }} / {{ photos().length }}</span>
+  </div>
+  <button type="button" class="close" (click)="closed.emit()" aria-label="Schließen">✕</button>
+</header>
+
+<div class="stage">
+  <button
+    type="button"
+    class="nav"
+    (click)="prev()"
+    [disabled]="!hasPrev()"
+    aria-label="Vorheriges Foto"
+  >
+    ‹
+  </button>
+  @if (photo().missing) {
+    <p class="missing">Die Datei wurde beim letzten Einlesen nicht gefunden.</p>
+  } @else {
+    <img [src]="fullUrl(photo())" [alt]="photo().fileName" />
+  }
+  <button
+    type="button"
+    class="nav"
+    (click)="next()"
+    [disabled]="!hasNext()"
+    aria-label="Nächstes Foto"
+  >
+    ›
+  </button>
+</div>

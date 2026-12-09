@@ -8,6 +8,17 @@
       Neu einlesen
     </button>
     <span class="root" [title]="library.root()">{{ library.root() }}</span>
+    <label class="zoom">
+      Größe
+      <input
+        type="range"
+        min="100"
+        max="360"
+        step="20"
+        [value]="thumbSize()"
+        (input)="onThumbSize($event)"
+      />
+    </label>
   }
 </header>
 
@@ -16,47 +27,38 @@
 }
 
 <main>
-  @if (library.scanning()) {
-    <p class="status">Ordner wird eingelesen …</p>
-  } @else if (library.lastScan(); as scan) {
-    <p class="status">
-      {{ scan.total }} Fotos gefunden: {{ scan.added }} neu, {{ scan.updated }} geändert,
-      {{ scan.unchanged }} unverändert
-      @if (scan.missing) {
-        , {{ scan.missing }} fehlen
-      }
-    </p>
-  }
-
   @if (!library.root()) {
     <p class="empty">Wähle einen Ordner, um seine Fotos (inkl. Unterordner) einzulesen.</p>
   } @else if (library.photos().length === 0 && !library.scanning()) {
     <p class="empty">In diesem Ordner wurden keine JPEG-Fotos gefunden.</p>
   } @else {
-    <table>
-      <thead>
-        <tr>
-          <th>Datei</th>
-          <th>Ordner</th>
-          <th>Aufgenommen</th>
-          <th class="num">Größe</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (photo of library.photos(); track photo.id) {
-          <tr [class.missing]="photo.missing">
-            <td>
-              {{ photo.fileName }}
-              @if (photo.missing) {
-                <span class="badge">fehlt</span>
-              }
-            </td>
-            <td>{{ photo.relPath.split('/').slice(0, -1).join(' / ') || '–' }}</td>
-            <td>{{ photo.takenAt ? (photo.takenAt | date: 'dd.MM.yyyy HH:mm') : '–' }}</td>
-            <td class="num">{{ photo.sizeBytes / 1024 | number: '1.0-0' }} KB</td>
-          </tr>
-        }
-      </tbody>
-    </table>
+    <app-photo-grid
+      [photos]="library.photos()"
+      [thumbSize]="thumbSize()"
+      (open)="viewerIndex.set($event)"
+    />
   }
 </main>
+
+<footer class="statusbar">
+  @if (library.scanning()) {
+    <span>Ordner wird eingelesen …</span>
+  } @else if (library.lastScan(); as scan) {
+    <span>
+      {{ scan.total }} Fotos: {{ scan.added }} neu, {{ scan.updated }} geändert,
+      {{ scan.unchanged }} unverändert{{ scan.missing ? ', ' + scan.missing + ' fehlen' : '' }}
+    </span>
+  }
+  @if (selection.count()) {
+    <span class="selected">{{ selection.count() }} ausgewählt</span>
+  }
+</footer>
+
+@if (viewerIndex() !== null) {
+  <app-photo-viewer
+    [photos]="library.photos()"
+    [index]="viewerIndex()!"
+    (indexChange)="viewerIndex.set($event)"
+    (closed)="viewerIndex.set(null)"
+  />
+}

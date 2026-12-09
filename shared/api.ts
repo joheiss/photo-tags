@@ -13,9 +13,16 @@ export interface PhotoDto {
   sizeBytes: number;
   /** Local capture time from EXIF (ISO 8601 without zone, e.g. "2024-07-15T14:30:00"), if present. */
   takenAt: string | null;
+  /** EXIF orientation 1–8 (1 = upright). Thumbnails are served unrotated; see photo-url.ts. */
+  orientation: number;
+  /** Changes whenever the file changes; use it to bust image caches. */
+  version: number;
   /** True if the file was not found during the last scan. */
   missing: boolean;
 }
+
+/** Custom protocol serving photo files to the renderer: photo://full/<id>, photo://thumb/<id>. */
+export const PHOTO_PROTOCOL = 'photo';
 
 export interface ScanResult {
   root: string;

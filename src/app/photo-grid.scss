@@ -1,0 +1,56 @@
+:host {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--thumb-size, 180px), 1fr));
+  gap: 0.75rem;
+  align-content: start;
+  outline: none;
+  min-height: 100%;
+  user-select: none;
+}
+
+.tile {
+  margin: 0;
+  padding: 0.4rem;
+  border-radius: 0.5rem;
+  border: 2px solid transparent;
+  cursor: default;
+
+  &.selected {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+}
+
+.frame {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--surface);
+  border-radius: 0.3rem;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.placeholder {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.missing figcaption {
+  color: var(--muted);
+}
+
+figcaption {
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

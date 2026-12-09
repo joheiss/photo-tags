@@ -2,22 +2,27 @@ import { TestBed } from '@angular/core/testing';
 import type { PhotoTagsApi } from '../../shared/api';
 import { App } from './app';
 import { PHOTO_TAGS_API } from './photo-tags-api';
+import { testPhoto } from './test-photos';
 
 describe('App', () => {
   const api: PhotoTagsApi = {
     chooseFolder: async () => null,
     getLibraryRoot: async () => '/fotos',
-    scanFolder: async () => ({ root: '/fotos', added: 1, updated: 0, unchanged: 0, missing: 0, total: 1 }),
+    scanFolder: async () => ({
+      root: '/fotos',
+      added: 2,
+      updated: 0,
+      unchanged: 0,
+      missing: 0,
+      total: 2,
+    }),
     listPhotos: async () => [
-      {
-        id: 1,
-        path: '/fotos/Urlaub/rom.jpg',
+      testPhoto(1, {
         relPath: 'Urlaub/rom.jpg',
         fileName: 'rom.jpg',
-        sizeBytes: 2048,
         takenAt: '2024-07-15T14:30:00',
-        missing: false,
-      },
+      }),
+      testPhoto(2, { fileName: 'start.jpg' }),
     ],
   };
 
@@ -28,16 +33,50 @@ describe('App', () => {
     }).compileComponents();
   });
 
-  it('lists the photos of the last library', async () => {
+  async function render() {
     const fixture = TestBed.createComponent(App);
-    const row = await vi.waitFor(() => {
+    const el = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
       fixture.detectChanges();
-      const tr = (fixture.nativeElement as HTMLElement).querySelector('tbody tr');
-      if (!tr) throw new Error('no rows yet');
-      return tr;
+      if (el.querySelectorAll('.tile').length !== 2) throw new Error('no tiles yet');
     });
-    expect(row?.textContent).toContain('rom.jpg');
-    expect(row?.textContent).toContain('Urlaub');
-    expect(row?.textContent).toContain('15.07.2024 14:30');
+    return { fixture, el };
+  }
+
+  it('shows the photos of the last library as thumbnails', async () => {
+    const { el } = await render();
+    const img = el.querySelector<HTMLImageElement>('.tile img');
+    expect(img?.getAttribute('src')).toBe('photo://thumb/1?v=1');
+    expect(el.querySelector('.statusbar')?.textContent).toContain('2 Fotos');
+  });
+
+  it('opens the viewer on double click and closes it with Escape', async () => {
+    const { fixture, el } = await render();
+    el.querySelector('.tile')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    fixture.detectChanges();
+    const viewer = el.querySelector('app-photo-viewer');
+    expect(viewer?.textContent).toContain('rom.jpg');
+    expect(viewer?.textContent).toContain('15.07.2024 14:30');
+    expect(viewer?.querySelector('img')?.getAttribute('src')).toBe('photo://full/1?v=1');
+
+    viewer!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    expect(el.querySelector('app-photo-viewer')?.textContent).toContain('start.jpg');
+
+    el.querySelector('app-photo-viewer')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    fixture.detectChanges();
+    expect(el.querySelector('app-photo-viewer')).toBeNull();
+  });
+
+  it('counts selected photos in the status bar', async () => {
+    const { fixture, el } = await render();
+    const tiles = el.querySelectorAll('.tile');
+    tiles[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    tiles[1].dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.tile.selected')).toHaveLength(2);
+    expect(el.querySelector('.statusbar .selected')?.textContent).toContain('2 ausgewählt');
   });
 });

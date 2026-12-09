@@ -21,21 +21,33 @@ export async function* findJpegs(dir: string): AsyncGenerator<string> {
   }
 }
 
+export interface PhotoMeta {
+  /** Zone-less ISO string, see exifDateToIso. */
+  takenAt: string | null;
+  /** EXIF orientation 1–8; 1 if absent or invalid. */
+  orientation: number;
+}
+
 /**
- * Reads the capture time from EXIF. EXIF stores local time without a zone,
- * so we keep it as a zone-less ISO string ("2024-07-15T14:30:00") instead of
- * shifting it through the machine's time zone.
+ * Reads capture time and orientation from EXIF. EXIF stores local time without
+ * a zone, so we keep it as a zone-less ISO string ("2024-07-15T14:30:00")
+ * instead of shifting it through the machine's time zone.
  */
-export async function readTakenAt(file: string): Promise<string | null> {
+export async function readPhotoMeta(file: string): Promise<PhotoMeta> {
   try {
     const exif = await exifr.parse(file, {
-      pick: ['DateTimeOriginal', 'CreateDate'],
+      pick: ['DateTimeOriginal', 'CreateDate', 'Orientation'],
       reviveValues: false,
+      translateValues: false,
     });
     const raw: unknown = exif?.DateTimeOriginal ?? exif?.CreateDate;
-    return typeof raw === 'string' ? exifDateToIso(raw) : null;
+    const o: unknown = exif?.Orientation;
+    return {
+      takenAt: typeof raw === 'string' ? exifDateToIso(raw) : null,
+      orientation: typeof o === 'number' && o >= 1 && o <= 8 ? o : 1,
+    };
   } catch {
-    return null;
+    return { takenAt: null, orientation: 1 };
   }
 }
 
@@ -76,7 +88,7 @@ export async function scanFolder(db: PhotoDatabase, root: string): Promise<ScanR
       fileName: path.basename(file),
       sizeBytes: stat.size,
       mtimeMs,
-      takenAt: await readTakenAt(file),
+      ...(await readPhotoMeta(file)),
     });
   }
 

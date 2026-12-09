@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PhotoDatabase } from './db';
-import { exifDateToIso, readTakenAt, scanFolder } from './scanner';
+import { exifDateToIso, readPhotoMeta, scanFolder } from './scanner';
 
 const fixtures = path.join(__dirname, 'test-fixtures');
 
@@ -17,12 +17,21 @@ describe('exifDateToIso', () => {
   });
 });
 
-describe('readTakenAt', () => {
+describe('readPhotoMeta', () => {
   it('reads DateTimeOriginal', async () => {
-    expect(await readTakenAt(path.join(fixtures, 'with-exif.jpg'))).toBe('2024-07-15T14:30:00');
+    expect(await readPhotoMeta(path.join(fixtures, 'with-exif.jpg'))).toEqual({
+      takenAt: '2024-07-15T14:30:00',
+      orientation: 1,
+    });
   });
-  it('returns null without EXIF', async () => {
-    expect(await readTakenAt(path.join(fixtures, 'no-exif.jpg'))).toBeNull();
+  it('reads the orientation', async () => {
+    expect((await readPhotoMeta(path.join(fixtures, 'rotated-90.jpg'))).orientation).toBe(6);
+  });
+  it('falls back to defaults without EXIF', async () => {
+    expect(await readPhotoMeta(path.join(fixtures, 'no-exif.jpg'))).toEqual({
+      takenAt: null,
+      orientation: 1,
+    });
   });
 });
 
@@ -34,7 +43,10 @@ describe('scanFolder', () => {
     root = mkdtempSync(path.join(tmpdir(), 'photo-tags-'));
     mkdirSync(path.join(root, 'Urlaub', 'Italien'), { recursive: true });
     mkdirSync(path.join(root, '.versteckt'));
-    copyFileSync(path.join(fixtures, 'with-exif.jpg'), path.join(root, 'Urlaub', 'Italien', 'rom.JPG'));
+    copyFileSync(
+      path.join(fixtures, 'with-exif.jpg'),
+      path.join(root, 'Urlaub', 'Italien', 'rom.JPG'),
+    );
     copyFileSync(path.join(fixtures, 'no-exif.jpg'), path.join(root, 'start.jpeg'));
     copyFileSync(path.join(fixtures, 'no-exif.jpg'), path.join(root, '.versteckt', 'geheim.jpg'));
     writeFileSync(path.join(root, 'notizen.txt'), 'kein Foto');
@@ -52,7 +64,11 @@ describe('scanFolder', () => {
 
     const photos = db.listPhotos(root);
     expect(photos.map((p) => p.relPath)).toEqual(['start.jpeg', 'Urlaub/Italien/rom.JPG']);
-    expect(photos[1]).toMatchObject({ fileName: 'rom.JPG', takenAt: '2024-07-15T14:30:00', missing: false });
+    expect(photos[1]).toMatchObject({
+      fileName: 'rom.JPG',
+      takenAt: '2024-07-15T14:30:00',
+      missing: false,
+    });
     expect(db.getSetting('libraryRoot')).toBe(root);
   });
 

@@ -10,7 +10,7 @@ describe('PhotoDatabase', () => {
   afterEach(() => db.close());
 
   it('applies all migrations on a fresh database', () => {
-    expect(db.schemaVersion).toBe(1);
+    expect(db.schemaVersion).toBe(2);
   });
 
   it('stores and overwrites settings', () => {
@@ -21,7 +21,7 @@ describe('PhotoDatabase', () => {
   });
 
   it('lists only photos below the given root, sorted by relative path', () => {
-    const base = { sizeBytes: 1, mtimeMs: 1, takenAt: null };
+    const base = { sizeBytes: 1, mtimeMs: 1, takenAt: null, orientation: 1 };
     db.upsertPhoto({ ...base, path: '/fotos/b.jpg', relPath: 'b.jpg', fileName: 'b.jpg' });
     db.upsertPhoto({ ...base, path: '/fotos/A/a.jpg', relPath: 'A/a.jpg', fileName: 'a.jpg' });
     db.upsertPhoto({ ...base, path: '/fotos-alt/c.jpg', relPath: 'c.jpg', fileName: 'c.jpg' });
@@ -30,10 +30,37 @@ describe('PhotoDatabase', () => {
   });
 
   it('treats % and _ in the root path literally', () => {
-    const base = { sizeBytes: 1, mtimeMs: 1, takenAt: null, relPath: 'x.jpg', fileName: 'x.jpg' };
+    const base = {
+      sizeBytes: 1,
+      mtimeMs: 1,
+      takenAt: null,
+      orientation: 1,
+      relPath: 'x.jpg',
+      fileName: 'x.jpg',
+    };
     db.upsertPhoto({ ...base, path: '/100%_fotos/x.jpg' });
     db.upsertPhoto({ ...base, path: '/100abfotos/x.jpg' });
     expect(db.listPhotos('/100%_fotos')).toHaveLength(1);
+  });
+
+  it('looks up the file of a photo by id', () => {
+    db.upsertPhoto({
+      path: '/fotos/a.jpg',
+      relPath: 'a.jpg',
+      fileName: 'a.jpg',
+      sizeBytes: 1,
+      mtimeMs: 42,
+      takenAt: null,
+      orientation: 6,
+    });
+    const [photo] = db.listPhotos('/fotos');
+    expect(photo).toMatchObject({ orientation: 6, version: 42 });
+    expect(db.getPhotoFile(photo.id)).toEqual({
+      path: '/fotos/a.jpg',
+      version: 42,
+      missing: false,
+    });
+    expect(db.getPhotoFile(999)).toBeNull();
   });
 
   it('enforces unique tag names among siblings, case-insensitively', () => {

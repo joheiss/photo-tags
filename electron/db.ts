@@ -36,6 +36,11 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX photo_tags_by_tag ON photo_tags (tag_id);
   `,
+  `
+  ALTER TABLE photos ADD COLUMN orientation INTEGER NOT NULL DEFAULT 1;
+  -- Force the next scan to re-read EXIF so existing rows get their orientation.
+  UPDATE photos SET mtime_ms = -1;
+  `,
 ];
 
 export interface PhotoFileInfo {
@@ -45,6 +50,7 @@ export interface PhotoFileInfo {
   sizeBytes: number;
   mtimeMs: number;
   takenAt: string | null;
+  orientation: number;
 }
 
 interface PhotoRow {
@@ -54,6 +60,8 @@ interface PhotoRow {
   file_name: string;
   size_bytes: number;
   taken_at: string | null;
+  orientation: number;
+  mtime_ms: number;
   missing: number;
 }
 
@@ -98,8 +106,7 @@ export class PhotoDatabase {
 
   getSetting(key: string): string | null {
     const row = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as
-      | { value: string }
-      | undefined;
+      { value: string } | undefined;
     return row?.value ?? null;
   }
 
@@ -114,7 +121,7 @@ export class PhotoDatabase {
   /** Map of absolute path -> mtime for every known photo below `root`. */
   knownPhotos(root: string): Map<string, number> {
     const rows = this.db
-      .prepare('SELECT path, mtime_ms FROM photos WHERE path LIKE ? ESCAPE \'\\\'')
+      .prepare("SELECT path, mtime_ms FROM photos WHERE path LIKE ? ESCAPE '\\'")
       .all(likePrefix(root)) as { path: string; mtime_ms: number }[];
     return new Map(rows.map((r) => [r.path, r.mtime_ms]));
   }
@@ -122,17 +129,26 @@ export class PhotoDatabase {
   upsertPhoto(info: PhotoFileInfo): void {
     this.db
       .prepare(
-        `INSERT INTO photos (path, rel_path, file_name, size_bytes, mtime_ms, taken_at, missing)
-         VALUES (?, ?, ?, ?, ?, ?, 0)
+        `INSERT INTO photos (path, rel_path, file_name, size_bytes, mtime_ms, taken_at, orientation, missing)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0)
          ON CONFLICT(path) DO UPDATE SET
            rel_path = excluded.rel_path,
            file_name = excluded.file_name,
            size_bytes = excluded.size_bytes,
            mtime_ms = excluded.mtime_ms,
            taken_at = excluded.taken_at,
+           orientation = excluded.orientation,
            missing = 0`,
       )
-      .run(info.path, info.relPath, info.fileName, info.sizeBytes, info.mtimeMs, info.takenAt);
+      .run(
+        info.path,
+        info.relPath,
+        info.fileName,
+        info.sizeBytes,
+        info.mtimeMs,
+        info.takenAt,
+        info.orientation,
+      );
   }
 
   setMissing(path: string, missing: boolean): void {
@@ -142,7 +158,7 @@ export class PhotoDatabase {
   listPhotos(root: string): PhotoDto[] {
     const rows = this.db
       .prepare(
-        `SELECT id, path, rel_path, file_name, size_bytes, taken_at, missing
+        `SELECT id, path, rel_path, file_name, size_bytes, taken_at, orientation, mtime_ms, missing
          FROM photos WHERE path LIKE ? ESCAPE '\\'
          ORDER BY rel_path COLLATE NOCASE`,
       )
@@ -154,8 +170,18 @@ export class PhotoDatabase {
       fileName: r.file_name,
       sizeBytes: r.size_bytes,
       takenAt: r.taken_at,
+      orientation: r.orientation,
+      version: r.mtime_ms,
       missing: r.missing === 1,
     }));
+  }
+
+  /** Location and version of a known photo, or null if the id is unknown. */
+  getPhotoFile(id: number): { path: string; version: number; missing: boolean } | null {
+    const row = this.db
+      .prepare('SELECT path, mtime_ms, missing FROM photos WHERE id = ?')
+      .get(id) as { path: string; mtime_ms: number; missing: number } | undefined;
+    return row ? { path: row.path, version: row.mtime_ms, missing: row.missing === 1 } : null;
   }
 }
 
