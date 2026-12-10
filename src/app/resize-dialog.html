@@ -1,0 +1,42 @@
+<form class="panel" (submit)="$event.preventDefault(); submit()">
+  <h2 id="resize-title">Größe ändern</h2>
+
+  @if (result(); as r) {
+    <p class="summary">
+      {{ r.created.length }} {{ r.created.length === 1 ? 'Datei' : 'Dateien' }} erstellt.
+    </p>
+    @if (skipped().length) {
+      <p>Übersprungen:</p>
+      <ul class="skipped">
+        @for (s of skipped(); track $index) {
+          <li>{{ s.fileName }} ({{ s.width }} px): {{ s.reason }}</li>
+        }
+      </ul>
+    }
+    <div class="actions">
+      <button type="button" (click)="close()">Schließen</button>
+    </div>
+  } @else {
+    <p>
+      {{ selection.count() }} {{ selection.count() === 1 ? 'Foto' : 'Fotos' }} in diesen Breiten
+      (Pixel) speichern. Die Höhe wird proportional angepasst, die Kopien landen als
+      <code>name_&lt;Breite&gt;.jpg</code> im selben Ordner und erhalten das Tag
+      <em>Größe › &lt;Breite&gt;</em>.
+    </p>
+    <fieldset class="widths" [disabled]="running()">
+      <legend class="sr-only">Breiten</legend>
+      @for (w of widths; track w) {
+        <label>
+          <input type="checkbox" [checked]="chosen().has(w)" (change)="toggle(w)" />
+          {{ w }}
+        </label>
+      }
+    </fieldset>
+    <div class="actions">
+      <button type="button" (click)="close()" [disabled]="running()">Abbrechen</button>
+      <button type="submit" class="primary" [disabled]="chosen().size === 0 || running()">
+        {{ running() ? 'Wird umgerechnet …' : 'Submit' }}
+      </button>
+    </div>
+  }
+</form>

@@ -183,11 +183,21 @@ export class PhotoDatabase {
   }
 
   /** Location and version of a known photo, or null if the id is unknown. */
-  getPhotoFile(id: number): { path: string; version: number; missing: boolean } | null {
+  getPhotoFile(
+    id: number,
+  ): { path: string; version: number; missing: boolean; orientation: number } | null {
     const row = this.db
-      .prepare('SELECT path, mtime_ms, missing FROM photos WHERE id = ?')
-      .get(id) as { path: string; mtime_ms: number; missing: number } | undefined;
-    return row ? { path: row.path, version: row.mtime_ms, missing: row.missing === 1 } : null;
+      .prepare('SELECT path, mtime_ms, missing, orientation FROM photos WHERE id = ?')
+      .get(id) as
+      { path: string; mtime_ms: number; missing: number; orientation: number } | undefined;
+    return row
+      ? {
+          path: row.path,
+          version: row.mtime_ms,
+          missing: row.missing === 1,
+          orientation: row.orientation,
+        }
+      : null;
   }
 
   // ---- Tags -------------------------------------------------------------

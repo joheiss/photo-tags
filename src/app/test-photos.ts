@@ -80,6 +80,7 @@ export function fakeApi(
       for (const p of photos)
         if (photoIds.includes(p.id)) p.tagIds = p.tagIds.filter((t) => !tagIds.includes(t));
     },
+    resizePhotos: async () => ({ created: [], skipped: [] }),
     ...overrides,
   };
 }

@@ -1,8 +1,15 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, net, protocol } from 'electron';
 import path from 'node:path';
-import { IPC_CHANNELS, PHOTO_PROTOCOL, type TagAssignment } from '../shared/api';
+import {
+  IPC_CHANNELS,
+  PHOTO_PROTOCOL,
+  RESIZE_WIDTHS,
+  type ResizeRequest,
+  type TagAssignment,
+} from '../shared/api';
 import { PhotoDatabase } from './db';
 import { PhotoRequestHandler, type ResizeJpeg } from './photo-protocol';
+import { resizePhotos, type ImageCodec } from './resizer';
 import { scanFolder } from './scanner';
 
 // Must happen before the app is ready.
@@ -25,6 +32,29 @@ const resizeJpeg: ResizeJpeg = (file, maxEdge) => {
         })
       : image;
   return thumb.toJPEG(82);
+};
+
+/** Chromium's decoder/encoder via nativeImage; no native modules needed. */
+const imageCodec: ImageCodec = {
+  decode(file) {
+    const image = nativeImage.createFromPath(file);
+    if (image.isEmpty()) return null;
+    const { width, height } = image.getSize();
+    return {
+      width,
+      height,
+      scaleTo: (w, h) => {
+        const scaled =
+          w === width && h === height
+            ? image
+            : image.resize({ width: w, height: h, quality: 'best' });
+        const size = scaled.getSize();
+        return { data: scaled.toBitmap(), width: size.width, height: size.height };
+      },
+    };
+  },
+  encodeJpeg: ({ data, width, height }) =>
+    nativeImage.createFromBitmap(data, { width, height }).toJPEG(90),
 };
 
 const isDev = process.argv.includes('--dev');
@@ -72,6 +102,9 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.deleteTag, (_e, id: unknown) => db.deleteTag(asId(id)));
   ipcMain.handle(IPC_CHANNELS.assignTags, (_e, a: unknown) => db.assignTags(asAssignment(a)));
   ipcMain.handle(IPC_CHANNELS.unassignTags, (_e, a: unknown) => db.unassignTags(asAssignment(a)));
+  ipcMain.handle(IPC_CHANNELS.resizePhotos, (_e, r: unknown) =>
+    resizePhotos(db, asResizeRequest(r), imageCodec),
+  );
 }
 
 // ---- Validation of values coming from the renderer ----
@@ -96,6 +129,16 @@ function asAssignment(value: unknown): TagAssignment {
   if (!a || !Array.isArray(a.photoIds) || !Array.isArray(a.tagIds))
     throw new Error('Ungültige Zuweisung');
   return { photoIds: a.photoIds.map(asId), tagIds: a.tagIds.map(asId) };
+}
+
+function asResizeRequest(value: unknown): ResizeRequest {
+  const r = value as Partial<ResizeRequest> | null;
+  if (!r || !Array.isArray(r.photoIds) || !Array.isArray(r.widths))
+    throw new Error('Ungültige Anfrage');
+  const allowed: readonly number[] = RESIZE_WIDTHS;
+  if (r.widths.length === 0 || !r.widths.every((w) => allowed.includes(w)))
+    throw new Error('Ungültige Breite');
+  return { photoIds: r.photoIds.map(asId), widths: r.widths as number[] };
 }
 
 function createWindow(): void {
