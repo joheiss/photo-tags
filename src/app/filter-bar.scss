@@ -47,8 +47,8 @@ button {
   color: var(--accent);
 
   &.exclude {
-    background: #fde8e8;
-    color: #9b1c1c;
+    background: var(--danger-bg);
+    color: var(--danger-text);
     text-decoration: line-through;
   }
 
@@ -70,11 +70,11 @@ button {
   button {
     border: none;
     padding: 0.1rem 0.5rem;
-    background: white;
+    background: var(--bg);
 
     &.on {
       background: var(--accent);
-      color: white;
+      color: var(--on-accent);
     }
   }
 }

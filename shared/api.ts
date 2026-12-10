@@ -65,6 +65,14 @@ export interface ResizeResult {
   skipped: { fileName: string; width: number; reason: ResizeSkipReason }[];
 }
 
+/** Appearance setting: follow macOS, or force light/dark. */
+export const THEMES = ['system', 'light', 'dark'] as const;
+export type Theme = (typeof THEMES)[number];
+
+export function isTheme(value: unknown): value is Theme {
+  return (THEMES as readonly unknown[]).includes(value);
+}
+
 export interface PhotoTagsApi {
   /** Opens a native folder picker. Resolves to null if the user cancels. */
   chooseFolder(): Promise<string | null>;
@@ -90,6 +98,11 @@ export interface PhotoTagsApi {
    * "<name>_<width>.<ext>". Never overwrites files and never upscales.
    */
   resizePhotos(request: ResizeRequest): Promise<ResizeResult>;
+
+  /** The saved appearance setting ("system" until the user changes it). */
+  getTheme(): Promise<Theme>;
+  /** Saves the appearance setting and applies it to all windows. */
+  setTheme(theme: Theme): Promise<void>;
 }
 
 export const IPC_CHANNELS = {
@@ -105,4 +118,6 @@ export const IPC_CHANNELS = {
   assignTags: 'tags:assign',
   unassignTags: 'tags:unassign',
   resizePhotos: 'photos:resize',
+  getTheme: 'settings:get-theme',
+  setTheme: 'settings:set-theme',
 } as const satisfies Record<keyof PhotoTagsApi, string>;

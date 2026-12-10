@@ -1,11 +1,22 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, net, protocol } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  nativeImage,
+  nativeTheme,
+  net,
+  protocol,
+} from 'electron';
 import path from 'node:path';
 import {
   IPC_CHANNELS,
+  isTheme,
   PHOTO_PROTOCOL,
   RESIZE_WIDTHS,
   type ResizeRequest,
   type TagAssignment,
+  type Theme,
 } from '../shared/api';
 import { PhotoDatabase } from './db';
 import { PhotoRequestHandler, type ResizeJpeg } from './photo-protocol';
@@ -62,6 +73,21 @@ const DEV_SERVER_URL = 'http://localhost:4200';
 
 let db: PhotoDatabase;
 
+function savedTheme(): Theme {
+  const value = db.getSetting('theme');
+  return isTheme(value) ? value : 'system';
+}
+
+/** nativeTheme also drives prefers-color-scheme in the renderer, so the CSS follows. */
+function applyTheme(theme: Theme): void {
+  nativeTheme.themeSource = theme;
+}
+
+/** Window background shown before the page has painted, to avoid a white flash. */
+function windowBackground(): string {
+  return nativeTheme.shouldUseDarkColors ? '#18181b' : '#ffffff';
+}
+
 function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.chooseFolder, async (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);
@@ -105,6 +131,13 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.resizePhotos, (_e, r: unknown) =>
     resizePhotos(db, asResizeRequest(r), imageCodec),
   );
+
+  ipcMain.handle(IPC_CHANNELS.getTheme, () => savedTheme());
+  ipcMain.handle(IPC_CHANNELS.setTheme, (_e, theme: unknown) => {
+    if (!isTheme(theme)) throw new Error('Ungültiges Theme');
+    db.setSetting('theme', theme);
+    applyTheme(theme);
+  });
 }
 
 // ---- Validation of values coming from the renderer ----
@@ -146,6 +179,7 @@ function createWindow(): void {
     width: 1280,
     height: 860,
     title: 'Photo Tags',
+    backgroundColor: windowBackground(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -171,6 +205,10 @@ app.whenReady().then(() => {
     (fileUrl) => net.fetch(fileUrl),
   );
   protocol.handle(PHOTO_PROTOCOL, (request) => photos.handle(request));
+  applyTheme(savedTheme());
+  nativeTheme.on('updated', () => {
+    for (const win of BrowserWindow.getAllWindows()) win.setBackgroundColor(windowBackground());
+  });
   registerIpcHandlers();
   createWindow();
 

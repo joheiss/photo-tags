@@ -81,6 +81,8 @@ export function fakeApi(
         if (photoIds.includes(p.id)) p.tagIds = p.tagIds.filter((t) => !tagIds.includes(t));
     },
     resizePhotos: async () => ({ created: [], skipped: [] }),
+    getTheme: async () => 'system',
+    setTheme: async () => undefined,
     ...overrides,
   };
 }

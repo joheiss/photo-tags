@@ -5,13 +5,18 @@ import { PhotoGrid } from './photo-grid';
 import { PhotoViewer } from './photo-viewer';
 import { ResizeDialog } from './resize-dialog';
 import { SelectionStore } from './selection.store';
+import { SettingsDialog } from './settings-dialog';
 import { TagSidebar } from './tag-sidebar';
 import { TagStore } from './tag.store';
 import { ViewStore } from './view.store';
 
 @Component({
   selector: 'app-root',
-  imports: [FilterBar, PhotoGrid, PhotoViewer, ResizeDialog, TagSidebar],
+  imports: [FilterBar, PhotoGrid, PhotoViewer, ResizeDialog, SettingsDialog, TagSidebar],
+  host: {
+    // Cmd+, (Ctrl+, elsewhere) opens the settings, as usual on macOS.
+    '(document:keydown)': 'onKeydown($event)',
+  },
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -25,10 +30,20 @@ export class App implements OnInit {
   /** Index of the photo shown large, or null when the viewer is closed. */
   protected readonly viewerIndex = signal<number | null>(null);
   protected readonly resizeOpen = signal(false);
+  protected readonly settingsOpen = signal(false);
 
   ngOnInit(): void {
     void this.tags.load();
     void this.library.init();
+  }
+
+  protected onKeydown(event: KeyboardEvent): void {
+    if ((event.metaKey || event.ctrlKey) && event.key === ',') this.openSettings(event);
+  }
+
+  protected openSettings(event?: Event): void {
+    event?.preventDefault();
+    this.settingsOpen.set(true);
   }
 
   protected onThumbSize(event: Event): void {
