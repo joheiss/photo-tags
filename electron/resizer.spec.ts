@@ -137,6 +137,28 @@ describe('resizePhotos', () => {
     });
   });
 
+  it('copies the non-size tags of the original', async () => {
+    const urlaub = db.createTag('Urlaub', null);
+    const italien = db.createTag('Italien', urlaub.id);
+    const id = addPhoto('rom.jpg', 2000, 1000);
+    db.assignTags({ photoIds: [id], tagIds: [italien.id] });
+    await resizePhotos(db, { photoIds: [id], widths: [1024] }, codec);
+
+    // Resizing a copy again must not carry its "Größe > 1024" over to the new one.
+    const copy = db.listPhotos(dir).find((p) => p.fileName === 'rom_1024.jpg')!;
+    sizes.set('rom_1024.jpg', { width: 1024, height: 512 });
+    await resizePhotos(db, { photoIds: [copy.id], widths: [512] }, codec);
+
+    const tags = db.listTags();
+    const widthTag = (w: number) => tags.find((t) => t.name === String(w))!.id;
+    const tagsOf = Object.fromEntries(
+      db.listPhotos(dir).map((p) => [p.fileName, [...p.tagIds].sort((a, b) => a - b)]),
+    );
+    expect(tagsOf['rom.jpg']).toEqual([italien.id]);
+    expect(tagsOf['rom_1024.jpg']).toEqual([italien.id, widthTag(1024)].sort((a, b) => a - b));
+    expect(tagsOf['rom_1024_512.jpg']).toEqual([italien.id, widthTag(512)].sort((a, b) => a - b));
+  });
+
   it('uses the displayed width for rotated photos and writes them upright', async () => {
     // Stored 4000x3000 landscape, displayed as 3000x4000 portrait (orientation 6).
     const id = addPhoto('hoch.jpg', 4000, 3000, 6);

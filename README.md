@@ -67,7 +67,7 @@ Ein Tag passt immer auch auf seine Unter-Tags („Urlaub“ findet auch „Urlau
 - Fotos auswählen, dann „Größe ändern …“ in der Werkzeugleiste. Im Popup eine oder mehrere Breiten ankreuzen (2048, 1024, 768, 512, 256, 128, 64, 32) und „Submit“ klicken
 - Die Breite ist führend, die Höhe wird proportional berechnet (bei hochkant gespeicherten Fotos so, wie das Foto angezeigt wird)
 - Die Kopien landen im selben Ordner als `name_<Breite>.jpg` (z. B. `rom_1024.jpg`), aufrecht gedreht, JPEG-Qualität 90. Das Original bleibt unverändert
-- Jede Kopie wird gleich in die Bibliothek aufgenommen und bekommt das Tag „Größe › <Breite>“ (wird bei Bedarf angelegt)
+- Jede Kopie wird gleich in die Bibliothek aufgenommen und bekommt das Tag „Größe › <Breite>“ (wird bei Bedarf angelegt) und alle übrigen Tags des Originals. Größen-Tags des Originals werden nicht übernommen
 - Bestehende Dateien werden nie überschrieben, und Fotos werden nicht hochskaliert. Beides wird nach dem Umrechnen als „übersprungen“ aufgelistet
 - Die Kopien enthalten keine EXIF-Daten (also auch kein Aufnahmedatum)
 

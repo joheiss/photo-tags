@@ -24,7 +24,7 @@ export interface ImageCodec {
   encodeJpeg(bitmap: Bitmap): Buffer;
 }
 
-type Written = { file: string; width: number };
+type Written = { file: string; width: number; sourceId: number };
 
 /** "/a/foto.jpg", 1024 -> "/a/foto_1024.jpg" */
 export function resizedPath(file: string, width: number): string {
@@ -119,7 +119,7 @@ export async function resizePhotos(
       try {
         await writeFile(target, jpeg, { flag: 'wx' }); // wx: fail instead of overwriting
         result.created.push(target);
-        written.push({ file: target, width });
+        written.push({ file: target, width, sourceId: id });
       } catch (err) {
         if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
         skip(width, 'exists');
@@ -138,23 +138,41 @@ export const SIZE_TAG_PARENT = 'Größe';
 
 /**
  * Adds the new files to the library (they live in its folders) and tags each
- * one with its width, e.g. "Größe > 1024". Tags are created on first use.
+ * one with its width, e.g. "Größe > 1024", plus all tags of the original that
+ * are not size tags. Tags are created on first use.
  */
 async function tagCreatedFiles(db: PhotoDatabase, files: Written[]): Promise<void> {
   const root = db.getSetting('libraryRoot');
   if (!root) return;
   await scanFolder(db, root);
-  const idByPath = new Map(db.listPhotos(root).map((p) => [p.path, p.id]));
+  const photos = db.listPhotos(root);
+  const idByPath = new Map(photos.map((p) => [p.path, p.id]));
+  const tagsById = new Map(photos.map((p) => [p.id, p.tagIds]));
   const parent = ensureTag(db, SIZE_TAG_PARENT, null);
-  const byWidth = new Map<number, number[]>();
-  for (const { file, width } of files) {
+  const sizeTags = subtree(db, parent);
+
+  for (const { file, width, sourceId } of files) {
     const id = idByPath.get(file);
     if (id === undefined) continue; // e.g. outside the current library folder
-    byWidth.set(width, [...(byWidth.get(width) ?? []), id]);
+    const inherited = (tagsById.get(sourceId) ?? []).filter((t) => !sizeTags.has(t));
+    const sizeTag = ensureTag(db, String(width), parent);
+    db.assignTags({ photoIds: [id], tagIds: [...inherited, sizeTag] });
   }
-  for (const [width, photoIds] of byWidth) {
-    db.assignTags({ photoIds, tagIds: [ensureTag(db, String(width), parent)] });
+}
+
+/** The tag and all its descendants. */
+function subtree(db: PhotoDatabase, rootId: number): Set<number> {
+  const tags = db.listTags();
+  const ids = new Set([rootId]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const t of tags)
+      if (t.parentId !== null && ids.has(t.parentId) && !ids.has(t.id)) {
+        ids.add(t.id);
+        grew = true;
+      }
   }
+  return ids;
 }
 
 function ensureTag(db: PhotoDatabase, name: string, parentId: number | null): number {
