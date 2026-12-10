@@ -26,6 +26,10 @@
   white-space: nowrap;
 }
 
+.settings {
+  margin-left: auto;
+}
+
 .zoom {
   display: flex;
   align-items: center;
@@ -67,8 +71,8 @@ main {
   justify-content: space-between;
   margin: 0;
   padding: 0.5rem 1rem;
-  background: #fde8e8;
-  color: #9b1c1c;
+  background: var(--danger-bg);
+  color: var(--danger-text);
 
   button {
     background: none;

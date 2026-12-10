@@ -71,6 +71,11 @@ Ein Tag passt immer auch auf seine Unter-Tags („Urlaub“ findet auch „Urlau
 - Bestehende Dateien werden nie überschrieben, und Fotos werden nicht hochskaliert. Beides wird nach dem Umrechnen als „übersprungen“ aufgelistet
 - Die Kopien enthalten keine EXIF-Daten (also auch kein Aufnahmedatum)
 
+### Einstellungen
+
+- Über das Zahnrad rechts in der Werkzeugleiste oder ⌘, öffnen
+- Darstellung: „System“ (Standard, folgt hell/dunkel von macOS, auch beim automatischen Wechsel), „Hell“ oder „Dunkel“. Die Wahl gilt sofort und bleibt über Neustarts erhalten (gespeichert in der Tabelle `settings`)
+
 ## Datenmodell
 
 - `photos`: ein Eintrag pro JPEG (Pfad, relativer Pfad, Größe, Änderungszeit, EXIF-Aufnahmedatum, `missing`-Flag)

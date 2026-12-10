@@ -91,7 +91,7 @@ ul ul {
   }
 
   &.excluded .name {
-    color: #9b1c1c;
+    color: var(--danger-text);
     text-decoration: line-through;
   }
 
@@ -156,8 +156,8 @@ ul ul {
   }
 
   .danger {
-    background: #fde8e8;
-    color: #9b1c1c;
+    background: var(--danger-bg);
+    color: var(--danger-text);
   }
 }
 

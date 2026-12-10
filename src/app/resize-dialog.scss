@@ -14,7 +14,7 @@
   overflow: auto;
   padding: 1.2rem 1.4rem;
   border-radius: 10px;
-  background: #fff;
+  background: var(--panel);
   box-shadow: 0 10px 40px rgb(0 0 0 / 25%);
 
   h2 {
@@ -62,7 +62,7 @@
   background: var(--accent);
   border: 1px solid var(--accent);
   border-radius: 4px;
-  color: #fff;
+  color: var(--on-accent);
 
   &:disabled {
     opacity: 0.5;

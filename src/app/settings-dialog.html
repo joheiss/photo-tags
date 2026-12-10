@@ -1,0 +1,26 @@
+<div class="panel">
+  <h2 id="settings-title">Einstellungen</h2>
+
+  <fieldset class="themes" [disabled]="theme() === null">
+    <legend>Darstellung</legend>
+    @for (option of themes; track option.value) {
+      <label>
+        <input
+          type="radio"
+          name="theme"
+          [value]="option.value"
+          [checked]="theme() === option.value"
+          (change)="choose(option.value)"
+        />
+        {{ option.label }}
+        @if (option.hint) {
+          <span class="hint">({{ option.hint }})</span>
+        }
+      </label>
+    }
+  </fieldset>
+
+  <div class="actions">
+    <button type="button" (click)="close()">Schließen</button>
+  </div>
+</div>
