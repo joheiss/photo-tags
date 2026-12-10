@@ -48,6 +48,23 @@ export interface ScanResult {
   total: number;
 }
 
+/** Target widths offered when resizing photos (pixels). */
+export const RESIZE_WIDTHS = [2048, 1024, 768, 512, 256, 128, 64, 32] as const;
+
+export interface ResizeRequest {
+  photoIds: number[];
+  /** Target widths in pixels; the height follows proportionally. */
+  widths: number[];
+}
+
+export type ResizeSkipReason = 'exists' | 'too-small' | 'missing' | 'unreadable';
+
+export interface ResizeResult {
+  /** Absolute paths of the files written. */
+  created: string[];
+  skipped: { fileName: string; width: number; reason: ResizeSkipReason }[];
+}
+
 export interface PhotoTagsApi {
   /** Opens a native folder picker. Resolves to null if the user cancels. */
   chooseFolder(): Promise<string | null>;
@@ -67,6 +84,12 @@ export interface PhotoTagsApi {
   deleteTag(id: number): Promise<void>;
   assignTags(assignment: TagAssignment): Promise<void>;
   unassignTags(assignment: TagAssignment): Promise<void>;
+
+  /**
+   * Writes scaled copies of the photos next to the originals, named
+   * "<name>_<width>.<ext>". Never overwrites files and never upscales.
+   */
+  resizePhotos(request: ResizeRequest): Promise<ResizeResult>;
 }
 
 export const IPC_CHANNELS = {
@@ -81,4 +104,5 @@ export const IPC_CHANNELS = {
   deleteTag: 'tags:delete',
   assignTags: 'tags:assign',
   unassignTags: 'tags:unassign',
+  resizePhotos: 'photos:resize',
 } as const satisfies Record<keyof PhotoTagsApi, string>;

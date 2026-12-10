@@ -7,6 +7,14 @@
     <button type="button" (click)="library.rescan()" [disabled]="library.scanning()">
       Neu einlesen
     </button>
+    <button
+      type="button"
+      (click)="resizeOpen.set(true)"
+      [disabled]="!selection.count() || library.scanning()"
+      title="Ausgewählte Fotos in anderen Breiten speichern"
+    >
+      Größe ändern …
+    </button>
     <span class="root" [title]="library.root()">{{ library.root() }}</span>
     <label class="zoom">
       Größe
@@ -81,4 +89,8 @@
     (indexChange)="viewerIndex.set($event)"
     (closed)="viewerIndex.set(null)"
   />
+}
+
+@if (resizeOpen()) {
+  <app-resize-dialog (closed)="resizeOpen.set(false)" />
 }

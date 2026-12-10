@@ -59,6 +59,7 @@ describe('PhotoDatabase', () => {
       path: '/fotos/a.jpg',
       version: 42,
       missing: false,
+      orientation: 6,
     });
     expect(db.getPhotoFile(999)).toBeNull();
   });

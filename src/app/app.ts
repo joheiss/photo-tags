@@ -3,6 +3,7 @@ import { FilterBar } from './filter-bar';
 import { LibraryStore } from './library.store';
 import { PhotoGrid } from './photo-grid';
 import { PhotoViewer } from './photo-viewer';
+import { ResizeDialog } from './resize-dialog';
 import { SelectionStore } from './selection.store';
 import { TagSidebar } from './tag-sidebar';
 import { TagStore } from './tag.store';
@@ -10,7 +11,7 @@ import { ViewStore } from './view.store';
 
 @Component({
   selector: 'app-root',
-  imports: [FilterBar, PhotoGrid, PhotoViewer, TagSidebar],
+  imports: [FilterBar, PhotoGrid, PhotoViewer, ResizeDialog, TagSidebar],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -23,6 +24,7 @@ export class App implements OnInit {
   protected readonly thumbSize = signal(180);
   /** Index of the photo shown large, or null when the viewer is closed. */
   protected readonly viewerIndex = signal<number | null>(null);
+  protected readonly resizeOpen = signal(false);
 
   ngOnInit(): void {
     void this.tags.load();
