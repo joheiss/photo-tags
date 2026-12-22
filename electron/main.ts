@@ -29,7 +29,7 @@ import {
   type Bitmap,
   type ImageCodec,
 } from './resizer';
-import { readPhotoMeta, scanFolder } from './scanner';
+import { readCopyOrientation, scanFolder } from './scanner';
 
 // Must happen before the app is ready.
 protocol.registerSchemesAsPrivileged([
@@ -49,7 +49,7 @@ const imageCodec: ImageCodec = {
     return {
       width,
       height,
-      orientation: (await readPhotoMeta(source)).orientation,
+      orientation: await readCopyOrientation(file, source),
       scaleTo: (w, h) => {
         const scaled =
           w === width && h === height

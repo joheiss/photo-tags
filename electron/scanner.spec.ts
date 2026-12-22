@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PhotoDatabase } from './db';
-import { exifDateToIso, readPhotoMeta, scanFolder } from './scanner';
+import { exifDateToIso, readCopyOrientation, readPhotoMeta, scanFolder } from './scanner';
 
 const fixtures = path.join(__dirname, 'test-fixtures');
 
@@ -32,6 +32,14 @@ describe('readPhotoMeta', () => {
       takenAt: null,
       orientation: 1,
     });
+  });
+});
+
+describe('readCopyOrientation', () => {
+  it('uses the orientation of the copy, except for GIFs', async () => {
+    const copy = path.join(fixtures, 'rotated-90.jpg');
+    expect(await readCopyOrientation('/fotos/a.heic', copy)).toBe(6);
+    expect(await readCopyOrientation('/fotos/a.GIF', copy)).toBe(1);
   });
 });
 
