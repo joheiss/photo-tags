@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PhotoDatabase } from './db';
 import {
   applyOrientation,
+  flattenOnWhite,
   resizePhotos,
   resizedPath,
   type Bitmap,
@@ -24,6 +25,18 @@ describe('resizedPath', () => {
   it('appends _<width> before the extension', () => {
     expect(resizedPath('/fotos/Urlaub/rom.jpg', 1024)).toBe('/fotos/Urlaub/rom_1024.jpg');
     expect(resizedPath('/fotos/a.b.JPEG', 32)).toBe('/fotos/a.b_32.JPEG');
+  });
+  it('uses .jpg for copies of other formats', () => {
+    expect(resizedPath('/fotos/rom.HEIC', 1024)).toBe('/fotos/rom_1024.jpg');
+    expect(resizedPath('/fotos/rom.png', 32)).toBe('/fotos/rom_32.jpg');
+  });
+});
+
+describe('flattenOnWhite', () => {
+  it('turns transparent areas white and keeps opaque pixels', () => {
+    const data = Buffer.from([0, 0, 0, 0, 10, 20, 30, 255, 50, 0, 0, 128]);
+    const out = flattenOnWhite({ data, width: 3, height: 1 });
+    expect([...out.data]).toEqual([255, 255, 255, 255, 10, 20, 30, 255, 177, 127, 127, 255]);
   });
 });
 
@@ -53,10 +66,10 @@ describe('applyOrientation', () => {
 describe('resizePhotos', () => {
   let dir: string;
   let db: PhotoDatabase;
-  const sizes = new Map<string, { width: number; height: number }>();
+  const sizes = new Map<string, { width: number; height: number; orientation: number }>();
   const scaleCalls: [number, number][] = [];
   const codec: ImageCodec = {
-    decode(file) {
+    async decode(file) {
       const size = sizes.get(path.basename(file));
       if (!size) return null;
       return {
@@ -73,7 +86,7 @@ describe('resizePhotos', () => {
   function addPhoto(name: string, width: number, height: number, orientation = 1): number {
     const file = path.join(dir, name);
     writeFileSync(file, 'original');
-    sizes.set(name, { width, height });
+    sizes.set(name, { width, height, orientation });
     db.upsertPhoto({
       path: file,
       relPath: name,
@@ -146,7 +159,7 @@ describe('resizePhotos', () => {
 
     // Resizing a copy again must not carry its "Größe > 1024" over to the new one.
     const copy = db.listPhotos(dir).find((p) => p.fileName === 'rom_1024.jpg')!;
-    sizes.set('rom_1024.jpg', { width: 1024, height: 512 });
+    sizes.set('rom_1024.jpg', { width: 1024, height: 512, orientation: 1 });
     await resizePhotos(db, { photoIds: [copy.id], widths: [512] }, codec);
 
     const tags = db.listTags();

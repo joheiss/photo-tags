@@ -12,6 +12,8 @@
     <div class="frame">
       @if (photo.missing) {
         <span class="placeholder">Datei fehlt</span>
+      } @else if (failed().has(thumbUrl(photo))) {
+        <span class="placeholder">Nicht lesbar</span>
       } @else {
         <img
           [src]="thumbUrl(photo)"
@@ -20,6 +22,7 @@
           loading="lazy"
           decoding="async"
           draggable="false"
+          (error)="onImageError(photo)"
         />
       }
     </div>

@@ -72,6 +72,21 @@ describe('scanFolder', () => {
     expect(db.getSetting('libraryRoot')).toBe(root);
   });
 
+  it('finds other photo formats, treating converted ones as upright', async () => {
+    for (const name of ['a.PNG', 'b.webp', 'c.HEIC', 'd.tiff', 'e.dng', 'film.mov']) {
+      copyFileSync(path.join(fixtures, 'rotated-90.jpg'), path.join(root, name));
+    }
+    await scanFolder(db, root);
+    const found = db.listPhotos(root).filter((p) => /^[a-f]\w*\./.test(p.relPath));
+    expect(found.map((p) => [p.fileName, p.orientation])).toEqual([
+      ['a.PNG', 6],
+      ['b.webp', 1],
+      ['c.HEIC', 1],
+      ['d.tiff', 1],
+      ['e.dng', 1],
+    ]);
+  });
+
   it('re-scans incrementally and flags deleted files as missing', async () => {
     await scanFolder(db, root);
 

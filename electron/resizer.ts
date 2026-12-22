@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ResizeRequest, ResizeResult } from '../shared/api';
 import type { PhotoDatabase } from './db';
+import { isJpeg } from './formats';
 import { scanFolder } from './scanner';
 
 /** A raw 4-bytes-per-pixel bitmap. The channel order does not matter here. */
@@ -15,21 +16,41 @@ export interface Bitmap {
 export interface DecodedImage {
   width: number;
   height: number;
+  /** EXIF orientation of the decoded data, which may be a converted copy. */
+  orientation: number;
   /** Scales the image (as stored, without EXIF rotation) to exactly this size. */
   scaleTo(width: number, height: number): Bitmap;
 }
 
 export interface ImageCodec {
-  decode(file: string): DecodedImage | null;
+  decode(file: string): Promise<DecodedImage | null>;
   encodeJpeg(bitmap: Bitmap): Buffer;
 }
 
 type Written = { file: string; width: number; sourceId: number };
 
-/** "/a/foto.jpg", 1024 -> "/a/foto_1024.jpg" */
+/** "/a/foto.jpg", 1024 -> "/a/foto_1024.jpg"; copies of other formats become .jpg, too. */
 export function resizedPath(file: string, width: number): string {
   const ext = path.extname(file);
-  return path.join(path.dirname(file), `${path.basename(file, ext)}_${width}${ext}`);
+  return path.join(
+    path.dirname(file),
+    `${path.basename(file, ext)}_${width}${isJpeg(file) ? ext : '.jpg'}`,
+  );
+}
+
+/**
+ * Puts a bitmap with premultiplied alpha on a white background, because JPEG
+ * has no transparency and would show those areas in black.
+ */
+export function flattenOnWhite(bitmap: Bitmap): Bitmap {
+  const data = Buffer.from(bitmap.data);
+  for (let i = 0; i < data.length; i += 4) {
+    const rest = 255 - data[i + 3];
+    if (rest === 0) continue;
+    for (let c = i; c < i + 3; c++) data[c] = Math.min(255, data[c] + rest);
+    data[i + 3] = 255;
+  }
+  return { ...bitmap, data };
 }
 
 /** EXIF orientations 5–8 swap width and height when displayed. */
@@ -97,13 +118,13 @@ export async function resizePhotos(
       widths.forEach((w) => skip(w, 'missing'));
       continue;
     }
-    const image = codec.decode(photo.path);
+    const image = await codec.decode(photo.path);
     if (!image) {
       widths.forEach((w) => skip(w, 'unreadable'));
       continue;
     }
 
-    const swap = swapsAxes(photo.orientation);
+    const swap = swapsAxes(image.orientation);
     const shownWidth = swap ? image.height : image.width;
     const shownHeight = swap ? image.width : image.height;
 
@@ -114,7 +135,7 @@ export async function resizePhotos(
       }
       const height = Math.max(1, Math.round((shownHeight * width) / shownWidth));
       const scaled = swap ? image.scaleTo(height, width) : image.scaleTo(width, height);
-      const jpeg = codec.encodeJpeg(applyOrientation(scaled, photo.orientation));
+      const jpeg = codec.encodeJpeg(applyOrientation(scaled, image.orientation));
       const target = resizedPath(photo.path, width);
       try {
         await writeFile(target, jpeg, { flag: 'wx' }); // wx: fail instead of overwriting

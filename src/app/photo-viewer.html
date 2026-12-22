@@ -25,8 +25,14 @@
   </button>
   @if (photo().missing) {
     <p class="missing">Die Datei wurde beim letzten Einlesen nicht gefunden.</p>
+  } @else if (failedUrl() === fullUrl(photo())) {
+    <p class="missing">Dieses Foto kann nicht dargestellt werden.</p>
   } @else {
-    <img [src]="fullUrl(photo())" [alt]="photo().fileName" />
+    <img
+      [src]="fullUrl(photo())"
+      [alt]="photo().fileName"
+      (error)="failedUrl.set(fullUrl(photo()))"
+    />
   }
   <button
     type="button"

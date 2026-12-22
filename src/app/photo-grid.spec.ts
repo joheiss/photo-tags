@@ -31,6 +31,14 @@ describe('PhotoGrid', () => {
     expect(el.querySelector('.tile.missing')?.textContent).toContain('Datei fehlt');
   });
 
+  it('shows a placeholder when a thumbnail cannot be loaded', () => {
+    const { fixture, el } = render();
+    el.querySelector('img')!.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(el.querySelectorAll('img')).toHaveLength(1);
+    expect(el.querySelector('.tile')?.textContent).toContain('Nicht lesbar');
+  });
+
   it('selects all with Ctrl/Cmd+A and clears with Escape', () => {
     const { el, selection } = render();
     el.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, metaKey: true }));
