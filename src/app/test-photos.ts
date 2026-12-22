@@ -41,10 +41,13 @@ export function fakeApi(
       root: '/fotos',
       added: photos.length,
       updated: 0,
+      moved: 0,
+      removed: 0,
       unchanged: 0,
       missing: 0,
       total: photos.length,
     }),
+    onLibraryChanged: () => undefined,
     listPhotos: async () => photos.map((p) => ({ ...p, tagIds: [...p.tagIds] })),
     listTags: async () => sorted().map((t) => ({ ...t })),
     createTag: async (name, parentId) => {

@@ -80,6 +80,12 @@ main {
     color: inherit;
     padding: 0;
   }
+
+  .remove-missing {
+    flex-shrink: 0;
+    margin-left: 1rem;
+    text-decoration: underline;
+  }
 }
 
 .statusbar {

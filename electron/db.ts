@@ -44,7 +44,14 @@ const MIGRATIONS: string[] = [
   -- Force the next scan to re-read EXIF so existing rows get their orientation.
   UPDATE photos SET mtime_ms = -1;
   `,
+  `
+  -- SHA-256 of the file, to recognise renamed and moved photos. Filled in by the next scan.
+  ALTER TABLE photos ADD COLUMN content_hash TEXT;
+  `,
 ];
+
+/** Settings key holding the highest id of any deleted photo. */
+const LAST_DELETED_ID = 'lastDeletedPhotoId';
 
 export interface PhotoFileInfo {
   path: string;
@@ -54,6 +61,18 @@ export interface PhotoFileInfo {
   mtimeMs: number;
   takenAt: string | null;
   orientation: number;
+  /** SHA-256 of the file content; null if it could not be read. */
+  contentHash?: string | null;
+}
+
+/** What the scanner needs to recognise a photo again. */
+export interface KnownPhoto {
+  id: number;
+  path: string;
+  sizeBytes: number;
+  mtimeMs: number;
+  contentHash: string | null;
+  missing: boolean;
 }
 
 interface PhotoRow {
@@ -122,19 +141,38 @@ export class PhotoDatabase {
       .run(key, value);
   }
 
-  /** Map of absolute path -> mtime for every known photo below `root`. */
-  knownPhotos(root: string): Map<string, number> {
+  /** Every photo in the database, including those of folders opened earlier. */
+  knownPhotos(): KnownPhoto[] {
     const rows = this.db
-      .prepare("SELECT path, mtime_ms FROM photos WHERE path LIKE ? ESCAPE '\\'")
-      .all(likePrefix(root)) as { path: string; mtime_ms: number }[];
-    return new Map(rows.map((r) => [r.path, r.mtime_ms]));
+      .prepare('SELECT id, path, size_bytes, mtime_ms, content_hash, missing FROM photos')
+      .all() as {
+      id: number;
+      path: string;
+      size_bytes: number;
+      mtime_ms: number;
+      content_hash: string | null;
+      missing: number;
+    }[];
+    return rows.map((r) => ({
+      id: r.id,
+      path: r.path,
+      sizeBytes: r.size_bytes,
+      mtimeMs: r.mtime_ms,
+      contentHash: r.content_hash,
+      missing: r.missing === 1,
+    }));
   }
 
   upsertPhoto(info: PhotoFileInfo): void {
     this.db
       .prepare(
-        `INSERT INTO photos (path, rel_path, file_name, size_bytes, mtime_ms, taken_at, orientation, missing)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+        // Ids of deleted photos are never reused: previews are cached by id.
+        `INSERT INTO photos (id, path, rel_path, file_name, size_bytes, mtime_ms, taken_at, orientation, content_hash, missing)
+         VALUES (
+           1 + max(
+             coalesce((SELECT max(id) FROM photos), 0),
+             coalesce((SELECT CAST(value AS INTEGER) FROM settings WHERE key = '${LAST_DELETED_ID}'), 0)
+           ), ?, ?, ?, ?, ?, ?, ?, ?, 0)
          ON CONFLICT(path) DO UPDATE SET
            rel_path = excluded.rel_path,
            file_name = excluded.file_name,
@@ -142,6 +180,7 @@ export class PhotoDatabase {
            mtime_ms = excluded.mtime_ms,
            taken_at = excluded.taken_at,
            orientation = excluded.orientation,
+           content_hash = excluded.content_hash,
            missing = 0`,
       )
       .run(
@@ -152,7 +191,47 @@ export class PhotoDatabase {
         info.mtimeMs,
         info.takenAt,
         info.orientation,
+        info.contentHash ?? null,
       );
+  }
+
+  /**
+   * Points existing photos to the files they were renamed or moved to; ids and
+   * tags stay. Call within a transaction.
+   */
+  relocatePhotos(moves: { id: number; info: PhotoFileInfo }[]): void {
+    // Free all old paths first, since photos may have swapped names.
+    const park = this.db.prepare('UPDATE photos SET path = ? WHERE id = ?');
+    for (const { id } of moves) park.run(`moving:${id}`, id);
+    const setPath = this.db.prepare('UPDATE photos SET path = ? WHERE id = ?');
+    for (const { id, info } of moves) {
+      setPath.run(info.path, id);
+      this.upsertPhoto(info); // updates the row that now has this path
+    }
+  }
+
+  /** Removes photos with their tag assignments. Call within a transaction. */
+  deletePhotos(ids: number[]): void {
+    if (!ids.length) return;
+    const last = Math.max(Number(this.getSetting(LAST_DELETED_ID) ?? 0), ...ids);
+    this.setSetting(LAST_DELETED_ID, String(last));
+    const remove = this.db.prepare('DELETE FROM photos WHERE id = ?');
+    for (const id of ids) remove.run(id);
+  }
+
+  setContentHash(id: number, hash: string): void {
+    this.db.prepare('UPDATE photos SET content_hash = ? WHERE id = ?').run(hash, id);
+  }
+
+  /** Gives the photo at `toPath` all tags of another photo, in addition to its own. */
+  copyTags(fromId: number, toPath: string): void {
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO photo_tags (photo_id, tag_id)
+         SELECT target.id, pt.tag_id FROM photo_tags pt JOIN photos target ON target.path = ?
+         WHERE pt.photo_id = ?`,
+      )
+      .run(toPath, fromId);
   }
 
   setMissing(path: string, missing: boolean): void {

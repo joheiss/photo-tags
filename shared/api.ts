@@ -17,7 +17,7 @@ export interface PhotoDto {
   orientation: number;
   /** Changes whenever the file changes; use it to bust image caches. */
   version: number;
-  /** True if the file was not found during the last scan. */
+  /** True if the file was not found, but the entry was kept to be safe; see ScanResult.missing. */
   missing: boolean;
   /** Tags assigned directly to this photo (not their parents). */
   tagIds: number[];
@@ -43,7 +43,15 @@ export interface ScanResult {
   root: string;
   added: number;
   updated: number;
+  /** Photos that were renamed or moved; they keep their tags. */
+  moved: number;
+  /** Photos whose files are gone and that were removed from the database. */
+  removed: number;
   unchanged: number;
+  /**
+   * Photos not found but kept in the database, because it looks as if the
+   * files are only out of reach (e.g. the whole folder is suddenly empty).
+   */
   missing: number;
   total: number;
 }
@@ -78,8 +86,13 @@ export interface PhotoTagsApi {
   chooseFolder(): Promise<string | null>;
   /** The library root used last time, or null on first start. */
   getLibraryRoot(): Promise<string | null>;
-  /** Scans the folder recursively for photos and stores it as the library root. */
-  scanFolder(root: string): Promise<ScanResult>;
+  /**
+   * Scans the folder recursively for photos and stores it as the library root.
+   * `removeMissing` removes entries even if the folder contains no photo at all.
+   */
+  scanFolder(root: string, removeMissing?: boolean): Promise<ScanResult>;
+  /** Calls back whenever something changed in the scanned folder. */
+  onLibraryChanged(callback: () => void): void;
   /** All photos below the current library root. */
   listPhotos(): Promise<PhotoDto[]>;
 
@@ -120,4 +133,7 @@ export const IPC_CHANNELS = {
   resizePhotos: 'photos:resize',
   getTheme: 'settings:get-theme',
   setTheme: 'settings:set-theme',
-} as const satisfies Record<keyof PhotoTagsApi, string>;
+} as const satisfies Record<Exclude<keyof PhotoTagsApi, 'onLibraryChanged'>, string>;
+
+/** Sent by the main process when files in the library folder changed. */
+export const LIBRARY_CHANGED_EVENT = 'library:changed';

@@ -22,6 +22,8 @@ const scanResult: ScanResult = {
   root: '/fotos',
   added: 2,
   updated: 0,
+  moved: 0,
+  removed: 0,
   unchanged: 0,
   missing: 1,
   total: 2,
@@ -51,7 +53,7 @@ describe('LibraryStore', () => {
   it('restores and rescans the last library on start', async () => {
     const { api, store } = setup({ getLibraryRoot: vi.fn(async () => '/fotos') });
     await store.init();
-    expect(api.scanFolder).toHaveBeenCalledWith('/fotos');
+    expect(api.scanFolder).toHaveBeenCalledWith('/fotos', false);
     expect(store.root()).toBe('/fotos');
     expect(store.photos()).toHaveLength(3);
     expect(store.missingCount()).toBe(1);
@@ -62,7 +64,7 @@ describe('LibraryStore', () => {
   it('scans the folder the user picks', async () => {
     const { api, store } = setup();
     await store.chooseFolder();
-    expect(api.scanFolder).toHaveBeenCalledWith('/fotos');
+    expect(api.scanFolder).toHaveBeenCalledWith('/fotos', false);
     expect(store.root()).toBe('/fotos');
   });
 
@@ -79,6 +81,58 @@ describe('LibraryStore', () => {
     await store.chooseFolder();
     expect(api.listPhotos).toHaveBeenCalled();
     expect([...selection.selected()].sort()).toEqual([1, 2]);
+  });
+
+  describe('when files change outside the app', () => {
+    const quiet = { ...scanResult, added: 0, missing: 0, unchanged: 2 };
+
+    it('rescans, but keeps the last summary if there is no news', async () => {
+      let changed = () => {};
+      const scanFolder = vi.fn(async () => scanResult);
+      const { store } = setup({
+        getLibraryRoot: async () => '/fotos',
+        onLibraryChanged: (callback) => (changed = callback),
+        scanFolder,
+      });
+      await store.init();
+
+      const moved = { ...quiet, moved: 1 };
+      scanFolder.mockResolvedValue(moved);
+      changed();
+      await vi.waitFor(() => expect(store.lastScan()).toEqual(moved));
+
+      scanFolder.mockResolvedValue(quiet);
+      changed();
+      await vi.waitFor(() => expect(scanFolder).toHaveBeenCalledTimes(3));
+      await vi.waitFor(() => expect(store.scanning()).toBe(false));
+      expect(store.lastScan()).toEqual(moved);
+    });
+
+    it('scans again if something changed during a scan', async () => {
+      let changed = () => {};
+      const scanFolder = vi.fn(async () => {
+        if (scanFolder.mock.calls.length === 1) changed();
+        return quiet;
+      });
+      const { store } = setup({
+        getLibraryRoot: async () => '/fotos',
+        onLibraryChanged: (callback) => (changed = callback),
+        scanFolder,
+      });
+      await store.init();
+      expect(scanFolder).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('removes entries of an empty folder only on request', async () => {
+    const listPhotos = vi.fn(async () => [photo(1, true)]);
+    const { api, store } = setup({ listPhotos });
+    await store.chooseFolder();
+    expect(store.allMissing()).toBe(true);
+    listPhotos.mockResolvedValue([]);
+    await store.removeMissing();
+    expect(api.scanFolder).toHaveBeenLastCalledWith('/fotos', true);
+    expect(store.allMissing()).toBe(false);
   });
 
   it("strips Electron's prefix from error messages", () => {

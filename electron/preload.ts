@@ -1,13 +1,21 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { IPC_CHANNELS, type PhotoTagsApi } from '../shared/api';
+import { IPC_CHANNELS, LIBRARY_CHANGED_EVENT, type PhotoTagsApi } from '../shared/api';
 
 const invoke =
-  <K extends keyof PhotoTagsApi>(name: K) =>
+  <K extends keyof typeof IPC_CHANNELS>(name: K) =>
   (...args: Parameters<PhotoTagsApi[K]>) =>
     ipcRenderer.invoke(IPC_CHANNELS[name], ...args);
 
-const api = Object.fromEntries(
-  (Object.keys(IPC_CHANNELS) as (keyof PhotoTagsApi)[]).map((name) => [name, invoke(name)]),
-) as unknown as PhotoTagsApi;
+const api = {
+  ...Object.fromEntries(
+    (Object.keys(IPC_CHANNELS) as (keyof typeof IPC_CHANNELS)[]).map((name) => [
+      name,
+      invoke(name),
+    ]),
+  ),
+  onLibraryChanged: (callback) => {
+    ipcRenderer.on(LIBRARY_CHANGED_EVENT, () => callback());
+  },
+} as PhotoTagsApi;
 
 contextBridge.exposeInMainWorld('photoTags', api);

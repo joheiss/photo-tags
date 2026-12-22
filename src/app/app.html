@@ -48,6 +48,16 @@
   </p>
 }
 
+@if (library.allMissing() && !library.scanning()) {
+  <p class="error" role="alert">
+    Im Ordner ist kein einziges Foto mehr zu finden. Falls er nur gerade nicht erreichbar ist,
+    bleiben die Einträge samt Tags erhalten.
+    <button type="button" class="remove-missing" (click)="library.removeMissing()">
+      Einträge entfernen
+    </button>
+  </p>
+}
+
 <div class="body">
   @if (library.root()) {
     <app-tag-sidebar />
@@ -67,7 +77,7 @@
         <app-photo-grid
           [photos]="view.visiblePhotos()"
           [thumbSize]="thumbSize()"
-          (open)="viewerIndex.set($event)"
+          (open)="openViewer($event)"
         />
       }
     </main>
@@ -80,7 +90,10 @@
   } @else if (library.lastScan(); as scan) {
     <span>
       {{ scan.total }} Fotos: {{ scan.added }} neu, {{ scan.updated }} geändert,
-      {{ scan.unchanged }} unverändert{{ scan.missing ? ', ' + scan.missing + ' fehlen' : '' }}
+      {{ scan.moved ? scan.moved + ' umbenannt/verschoben, ' : ''
+      }}{{ scan.removed ? scan.removed + ' entfernt, ' : '' }}{{ scan.unchanged }} unverändert{{
+        scan.missing ? ', ' + scan.missing + ' fehlen' : ''
+      }}
     </span>
   }
   @if (view.visiblePhotos().length !== library.photos().length) {
@@ -95,8 +108,8 @@
   <app-photo-viewer
     [photos]="view.visiblePhotos()"
     [index]="viewerIndex()!"
-    (indexChange)="viewerIndex.set($event)"
-    (closed)="viewerIndex.set(null)"
+    (indexChange)="openViewer($event)"
+    (closed)="viewerId.set(null)"
   />
 }
 

@@ -51,7 +51,7 @@ export class PhotoConverter {
     }
     // PNG keeps the transparency that WebP, GIF and AVIF may have.
     const format: TargetFormat = isDisplayable(file) ? 'png' : 'jpeg';
-    const prefix = `${createHash('sha256').update(file).digest('hex').slice(0, 32)}-`;
+    const prefix = cachePrefix(file);
     const name = `${prefix}${mtimeMs}.${format === 'png' ? 'png' : 'jpg'}`;
 
     let job = this.pending.get(name);
@@ -60,6 +60,15 @@ export class PhotoConverter {
       this.pending.set(name, job);
     }
     return job;
+  }
+
+  /** Deletes copies of all files other than the given ones. */
+  async prune(files: string[]): Promise<void> {
+    const known = new Set(files.map(cachePrefix));
+    for (const name of await readdir(this.cacheDir).catch(() => [])) {
+      const prefix = /^[0-9a-f]{32}-/.exec(name)?.[0];
+      if (prefix && !known.has(prefix)) await rm(path.join(this.cacheDir, name), { force: true });
+    }
   }
 
   private async cachedCopy(
@@ -102,6 +111,11 @@ export class PhotoConverter {
       next(); // hands over the slot
     else this.running--;
   }
+}
+
+/** Start of the names of all cached copies of a file. */
+function cachePrefix(file: string): string {
+  return `${createHash('sha256').update(file).digest('hex').slice(0, 32)}-`;
 }
 
 async function exists(file: string): Promise<boolean> {

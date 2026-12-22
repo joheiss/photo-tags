@@ -16,9 +16,17 @@ export class LibraryStore {
   readonly error = signal<string | null>(null);
 
   readonly missingCount = computed(() => this.photos().filter((p) => p.missing).length);
+  /** The folder is suddenly empty: the entries are kept until the user confirms. */
+  readonly allMissing = computed(
+    () => this.photos().length > 0 && this.missingCount() === this.photos().length,
+  );
+
+  /** Files changed while a scan was running, so another one is needed. */
+  private changedMeanwhile = false;
 
   /** Restores the last library and refreshes it from disk. */
   async init(): Promise<void> {
+    this.api.onLibraryChanged(() => void this.syncChanges());
     const root = await this.run(() => this.api.getLibraryRoot());
     if (root) {
       this.root.set(root);
@@ -37,16 +45,40 @@ export class LibraryStore {
     if (root) await this.scan(root);
   }
 
-  private async scan(root: string): Promise<void> {
+  /** Removes the entries that were kept because the folder is empty. */
+  async removeMissing(): Promise<void> {
+    const root = this.root();
+    if (root) await this.scan(root, { removeMissing: true });
+  }
+
+  /** Called when files in the folder were changed outside the app. */
+  private async syncChanges(): Promise<void> {
+    const root = this.root();
+    if (!root) return;
+    if (this.scanning()) this.changedMeanwhile = true;
+    else await this.scan(root, { background: true });
+  }
+
+  private async scan(
+    root: string,
+    { removeMissing = false, background = false } = {},
+  ): Promise<void> {
     this.scanning.set(true);
     try {
-      const result = await this.run(() => this.api.scanFolder(root));
+      const result = await this.run(() => this.api.scanFolder(root, removeMissing));
       if (!result) return;
       this.root.set(result.root);
-      this.lastScan.set(result);
+      // An automatic scan without news must not replace the last summary.
+      const news =
+        result.added + result.updated + result.moved + result.removed + result.missing > 0;
+      if (news || !background || this.lastScan()?.missing) this.lastScan.set(result);
       await this.loadPhotos();
     } finally {
       this.scanning.set(false);
+    }
+    if (this.changedMeanwhile) {
+      this.changedMeanwhile = false;
+      await this.syncChanges();
     }
   }
 

@@ -35,7 +35,9 @@ export class PhotoViewer {
 
   protected readonly photo = computed(() => this.photos()[this.index()]);
   protected readonly fullUrl = fullUrl;
-  protected readonly failedUrl = signal<string | null>(null);
+  /** Photo that could not be shown; a changed or moved file gets another try. */
+  protected readonly failed = signal<string | null>(null);
+  protected readonly failKey = computed(() => `${fullUrl(this.photo())} ${this.photo().path}`);
   private readonly tagStore = inject(TagStore);
   protected readonly tagPaths = computed(() =>
     this.photo()

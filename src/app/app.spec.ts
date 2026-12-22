@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { PhotoTagsApi } from '../../shared/api';
 import { App } from './app';
+import { LibraryStore } from './library.store';
 import { PHOTO_TAGS_API } from './photo-tags-api';
 import { fakeApi, testPhoto } from './test-photos';
 
@@ -62,6 +63,22 @@ describe('App', () => {
     el.querySelector('app-photo-viewer')!.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
     );
+    fixture.detectChanges();
+    expect(el.querySelector('app-photo-viewer')).toBeNull();
+  });
+
+  it('keeps showing the same photo when the list changes, and closes when it is gone', async () => {
+    const { fixture, el } = await render();
+    const library = TestBed.inject(LibraryStore);
+    el.querySelectorAll('.tile')[1].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    fixture.detectChanges();
+    expect(el.querySelector('app-photo-viewer')?.textContent).toContain('start.jpg');
+
+    library.photos.update((photos) => photos.filter((p) => p.id === 2));
+    fixture.detectChanges();
+    expect(el.querySelector('app-photo-viewer')?.textContent).toContain('start.jpg');
+
+    library.photos.set([]);
     fixture.detectChanges();
     expect(el.querySelector('app-photo-viewer')).toBeNull();
   });

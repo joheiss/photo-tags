@@ -29,13 +29,17 @@ export class PhotoGrid {
   protected readonly thumbUrl = thumbUrl;
   protected readonly orientationTransform = orientationTransform;
 
-  /** Thumbnail URLs that could not be loaded; a changed file gets a new URL and another try. */
+  /** Photos that could not be loaded; a changed or moved file gets another try. */
   protected readonly failed = signal<ReadonlySet<string>>(new Set());
 
   private readonly order = computed(() => this.photos().map((p) => p.id));
 
+  protected failKey(photo: PhotoDto): string {
+    return `${thumbUrl(photo)} ${photo.path}`;
+  }
+
   protected onImageError(photo: PhotoDto): void {
-    this.failed.update((urls) => new Set(urls).add(thumbUrl(photo)));
+    this.failed.update((urls) => new Set(urls).add(this.failKey(photo)));
   }
 
   protected onPhotoClick(event: MouseEvent, photo: PhotoDto): void {
