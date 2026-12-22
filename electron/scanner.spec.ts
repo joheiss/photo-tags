@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PhotoDatabase } from './db';
-import { exifDateToIso, readPhotoMeta, scanFolder } from './scanner';
+import { exifDateToIso, readCopyOrientation, readPhotoMeta, scanFolder } from './scanner';
 
 const fixtures = path.join(__dirname, 'test-fixtures');
 
@@ -32,6 +32,14 @@ describe('readPhotoMeta', () => {
       takenAt: null,
       orientation: 1,
     });
+  });
+});
+
+describe('readCopyOrientation', () => {
+  it('uses the orientation of the copy, except for GIFs', async () => {
+    const copy = path.join(fixtures, 'rotated-90.jpg');
+    expect(await readCopyOrientation('/fotos/a.heic', copy)).toBe(6);
+    expect(await readCopyOrientation('/fotos/a.GIF', copy)).toBe(1);
   });
 });
 
@@ -70,6 +78,21 @@ describe('scanFolder', () => {
       missing: false,
     });
     expect(db.getSetting('libraryRoot')).toBe(root);
+  });
+
+  it('finds other photo formats, treating converted ones as upright', async () => {
+    for (const name of ['a.PNG', 'b.webp', 'c.HEIC', 'd.tiff', 'e.dng', 'film.mov']) {
+      copyFileSync(path.join(fixtures, 'rotated-90.jpg'), path.join(root, name));
+    }
+    await scanFolder(db, root);
+    const found = db.listPhotos(root).filter((p) => /^[a-f]\w*\./.test(p.relPath));
+    expect(found.map((p) => [p.fileName, p.orientation])).toEqual([
+      ['a.PNG', 6],
+      ['b.webp', 1],
+      ['c.HEIC', 1],
+      ['d.tiff', 1],
+      ['e.dng', 1],
+    ]);
   });
 
   it('re-scans incrementally and flags deleted files as missing', async () => {

@@ -78,7 +78,7 @@ export interface PhotoTagsApi {
   chooseFolder(): Promise<string | null>;
   /** The library root used last time, or null on first start. */
   getLibraryRoot(): Promise<string | null>;
-  /** Scans the folder recursively for JPEGs and stores it as the library root. */
+  /** Scans the folder recursively for photos and stores it as the library root. */
   scanFolder(root: string): Promise<ScanResult>;
   /** All photos below the current library root. */
   listPhotos(): Promise<PhotoDto[]>;
@@ -95,7 +95,7 @@ export interface PhotoTagsApi {
 
   /**
    * Writes scaled copies of the photos next to the originals, named
-   * "<name>_<width>.<ext>". Never overwrites files and never upscales.
+   * "<name>_<width>.jpg". Never overwrites files and never upscales.
    */
   resizePhotos(request: ResizeRequest): Promise<ResizeResult>;
 

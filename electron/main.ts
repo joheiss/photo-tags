@@ -18,42 +18,38 @@ import {
   type TagAssignment,
   type Theme,
 } from '../shared/api';
+import { PhotoConverter } from './converter';
 import { PhotoDatabase } from './db';
-import { PhotoRequestHandler, type ResizeJpeg } from './photo-protocol';
-import { resizePhotos, type ImageCodec } from './resizer';
-import { scanFolder } from './scanner';
+import { isNativelyDecodable } from './formats';
+import { PhotoRequestHandler, type MakeThumbnail } from './photo-protocol';
+import {
+  applyOrientation,
+  flattenOnWhite,
+  resizePhotos,
+  type Bitmap,
+  type ImageCodec,
+} from './resizer';
+import { readCopyOrientation, scanFolder } from './scanner';
 
 // Must happen before the app is ready.
 protocol.registerSchemesAsPrivileged([
   { scheme: PHOTO_PROTOCOL, privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
 
-/** Downscales with Chromium's decoder. EXIF orientation is not applied; the renderer rotates via CSS. */
-const resizeJpeg: ResizeJpeg = (file, maxEdge) => {
-  const image = nativeImage.createFromPath(file);
-  if (image.isEmpty()) return null;
-  const { width, height } = image.getSize();
-  const scale = Math.min(1, maxEdge / Math.max(width, height));
-  const thumb =
-    scale < 1
-      ? image.resize({
-          width: Math.round(width * scale),
-          height: Math.round(height * scale),
-          quality: 'good',
-        })
-      : image;
-  return thumb.toJPEG(82);
-};
+let converter: PhotoConverter;
 
 /** Chromium's decoder/encoder via nativeImage; no native modules needed. */
 const imageCodec: ImageCodec = {
-  decode(file) {
-    const image = nativeImage.createFromPath(file);
+  async decode(file) {
+    const source = await converter.decodable(file);
+    if (!source) return null;
+    const image = nativeImage.createFromPath(source);
     if (image.isEmpty()) return null;
     const { width, height } = image.getSize();
     return {
       width,
       height,
+      orientation: await readCopyOrientation(file, source),
       scaleTo: (w, h) => {
         const scaled =
           w === width && h === height
@@ -64,8 +60,29 @@ const imageCodec: ImageCodec = {
       },
     };
   },
-  encodeJpeg: ({ data, width, height }) =>
-    nativeImage.createFromBitmap(data, { width, height }).toJPEG(90),
+  encodeJpeg: (bitmap) => encodeJpeg(bitmap, 90),
+};
+
+function encodeJpeg(bitmap: Bitmap, quality: number): Buffer {
+  const { data, width, height } = flattenOnWhite(bitmap);
+  return nativeImage.createFromBitmap(data, { width, height }).toJPEG(quality);
+}
+
+/**
+ * JPEG/PNG thumbnails keep the stored orientation and are rotated via CSS in
+ * the renderer. Those from converted copies are made upright here, since it
+ * depends on the converter whether the copy is already rotated.
+ */
+const makeThumbnail: MakeThumbnail = async (file, maxEdge) => {
+  const image = await imageCodec.decode(file);
+  if (!image) return null;
+  const scale = Math.min(1, maxEdge / Math.max(image.width, image.height));
+  const thumb = image.scaleTo(
+    Math.max(1, Math.round(image.width * scale)),
+    Math.max(1, Math.round(image.height * scale)),
+  );
+  const orientation = isNativelyDecodable(file) ? 1 : image.orientation;
+  return encodeJpeg(applyOrientation(thumb, orientation), 82);
 };
 
 const isDev = process.argv.includes('--dev');
@@ -198,10 +215,12 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   db = new PhotoDatabase(path.join(app.getPath('userData'), 'photo-tags.sqlite'));
+  converter = new PhotoConverter(path.join(app.getPath('userData'), 'converted'));
   const photos = new PhotoRequestHandler(
     db,
     path.join(app.getPath('userData'), 'thumbnails'),
-    resizeJpeg,
+    makeThumbnail,
+    (file) => converter.decodable(file),
     (fileUrl) => net.fetch(fileUrl),
   );
   protocol.handle(PHOTO_PROTOCOL, (request) => photos.handle(request));

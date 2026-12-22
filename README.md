@@ -35,6 +35,20 @@ Die Datenbank liegt unter `~/Library/Application Support/photo-tags/photo-tags.s
 Vorschaubilder (max. 400 px) unter `…/photo-tags/thumbnails/`.
 Die Fotos selbst werden nie verändert, Tags stehen nur in der Datenbank.
 
+### Dateiformate
+
+| Format | Endungen |
+| --- | --- |
+| JPEG, PNG | `.jpg` `.jpeg` `.png` |
+| Web-Formate | `.webp` `.gif` `.bmp` `.avif` |
+| HEIC (iPhone), TIFF | `.heic` `.heif` `.tif` `.tiff` |
+| Kamera-RAW | `.dng` `.cr2` `.cr3` `.nef` `.arw` `.raf` `.orf` `.rw2` `.pef` `.srw` |
+
+Was die App nicht selbst lesen kann, wandelt das macOS-Werkzeug `sips` beim ersten Anzeigen
+in eine Kopie unter `…/photo-tags/converted/` um. Welche RAW-Dateien gehen, hängt deshalb von der
+macOS-Version ab; nicht lesbare Dateien erscheinen als „Nicht lesbar“. Liegt ein Foto als RAW und
+JPEG vor, erscheinen beide. Das Aufnahmedatum wird bei WebP, GIF, BMP und einigen RAW-Formaten nicht gelesen.
+
 Die Oberfläche lädt Bilder über das eigene Protokoll `photo://full/<id>` bzw. `photo://thumb/<id>`.
 Es liefert nur Fotos aus, die in der Datenbank stehen, also keine beliebigen Dateien.
 
@@ -66,7 +80,7 @@ Ein Tag passt immer auch auf seine Unter-Tags („Urlaub“ findet auch „Urlau
 
 - Fotos auswählen, dann „Größe ändern …“ in der Werkzeugleiste. Im Popup eine oder mehrere Breiten ankreuzen (2048, 1024, 768, 512, 256, 128, 64, 32) und „Submit“ klicken
 - Die Breite ist führend, die Höhe wird proportional berechnet (bei hochkant gespeicherten Fotos so, wie das Foto angezeigt wird)
-- Die Kopien landen im selben Ordner als `name_<Breite>.jpg` (z. B. `rom_1024.jpg`), aufrecht gedreht, JPEG-Qualität 90. Das Original bleibt unverändert
+- Die Kopien landen im selben Ordner als `name_<Breite>.jpg` (z. B. `rom_1024.jpg`), aufrecht gedreht, JPEG-Qualität 90, auch wenn das Original ein anderes Format hat; Transparenz wird weiß. Das Original bleibt unverändert
 - Jede Kopie wird gleich in die Bibliothek aufgenommen und bekommt das Tag „Größe › <Breite>“ (wird bei Bedarf angelegt) und alle übrigen Tags des Originals. Größen-Tags des Originals werden nicht übernommen
 - Bestehende Dateien werden nie überschrieben, und Fotos werden nicht hochskaliert. Beides wird nach dem Umrechnen als „übersprungen“ aufgelistet
 - Die Kopien enthalten keine EXIF-Daten (also auch kein Aufnahmedatum)
@@ -78,7 +92,7 @@ Ein Tag passt immer auch auf seine Unter-Tags („Urlaub“ findet auch „Urlau
 
 ## Datenmodell
 
-- `photos`: ein Eintrag pro JPEG (Pfad, relativer Pfad, Größe, Änderungszeit, EXIF-Aufnahmedatum, `missing`-Flag)
+- `photos`: ein Eintrag pro Foto (Pfad, relativer Pfad, Größe, Änderungszeit, EXIF-Aufnahmedatum, `missing`-Flag)
 - `tags`: hierarchisch über `parent_id`; Namen sind unter Geschwistern eindeutig (ohne Groß-/Kleinschreibung)
 - `photo_tags`: n:m-Zuordnung
 

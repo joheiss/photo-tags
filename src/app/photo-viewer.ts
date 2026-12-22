@@ -7,6 +7,7 @@ import {
   input,
   model,
   output,
+  signal,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import type { PhotoDto } from '../../shared/api';
@@ -34,6 +35,7 @@ export class PhotoViewer {
 
   protected readonly photo = computed(() => this.photos()[this.index()]);
   protected readonly fullUrl = fullUrl;
+  protected readonly failedUrl = signal<string | null>(null);
   private readonly tagStore = inject(TagStore);
   protected readonly tagPaths = computed(() =>
     this.photo()

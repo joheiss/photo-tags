@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import type { PhotoDto } from '../../shared/api';
 import { orientationTransform, thumbUrl } from './photo-url';
 import { SelectionStore } from './selection.store';
@@ -29,7 +29,14 @@ export class PhotoGrid {
   protected readonly thumbUrl = thumbUrl;
   protected readonly orientationTransform = orientationTransform;
 
+  /** Thumbnail URLs that could not be loaded; a changed file gets a new URL and another try. */
+  protected readonly failed = signal<ReadonlySet<string>>(new Set());
+
   private readonly order = computed(() => this.photos().map((p) => p.id));
+
+  protected onImageError(photo: PhotoDto): void {
+    this.failed.update((urls) => new Set(urls).add(thumbUrl(photo)));
+  }
 
   protected onPhotoClick(event: MouseEvent, photo: PhotoDto): void {
     event.stopPropagation();

@@ -28,6 +28,7 @@ describe('PhotoRequestHandler', () => {
   let thumbDir: string;
   let resize: ReturnType<typeof vi.fn>;
   let fetchFile: ReturnType<typeof vi.fn>;
+  let findDecodable: ReturnType<typeof vi.fn>;
   let handler: PhotoRequestHandler;
   let photoId: number;
 
@@ -38,9 +39,10 @@ describe('PhotoRequestHandler', () => {
     db.upsertPhoto({ ...base, path: '/fotos/a.jpg', mtimeMs: 1 });
     photoId = db.listPhotos('/fotos')[0].id;
     thumbDir = mkdtempSync(path.join(tmpdir(), 'thumbs-'));
-    resize = vi.fn(() => Buffer.from('thumb'));
+    resize = vi.fn(async () => Buffer.from('thumb'));
+    findDecodable = vi.fn(async () => '/cache/x.jpg');
     fetchFile = vi.fn(async () => new Response('full'));
-    handler = new PhotoRequestHandler(db, thumbDir, resize, fetchFile);
+    handler = new PhotoRequestHandler(db, thumbDir, resize, findDecodable, fetchFile);
   });
 
   afterEach(() => {
@@ -54,6 +56,20 @@ describe('PhotoRequestHandler', () => {
     const res = await get(`photo://full/${photoId}`);
     expect(await res.text()).toBe('full');
     expect(fetchFile).toHaveBeenCalledWith('file:///fotos/a.jpg');
+  });
+
+  it('serves WebP as it is, but HEIC as a converted copy', async () => {
+    db.upsertPhoto({ ...base, path: '/fotos/b.webp', mtimeMs: 1 });
+    db.upsertPhoto({ ...base, path: '/fotos/c.HEIC', mtimeMs: 1 });
+    const id = (p: string) => db.listPhotos('/fotos').find((x) => x.path === p)!.id;
+
+    await get(`photo://full/${id('/fotos/b.webp')}`);
+    expect(fetchFile).toHaveBeenLastCalledWith('file:///fotos/b.webp');
+    await get(`photo://full/${id('/fotos/c.HEIC')}`);
+    expect(fetchFile).toHaveBeenLastCalledWith('file:///cache/x.jpg');
+
+    findDecodable.mockResolvedValue(null);
+    expect((await get(`photo://full/${id('/fotos/c.HEIC')}`)).status).toBe(415);
   });
 
   it('returns 404 for unknown or missing photos and 400 for bad URLs', async () => {
