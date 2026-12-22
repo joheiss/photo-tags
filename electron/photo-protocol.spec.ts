@@ -93,4 +93,12 @@ describe('PhotoRequestHandler', () => {
     expect(resize).toHaveBeenCalledTimes(2);
     expect(readdirSync(thumbDir)).toEqual([`${photoId}-2.jpg`]);
   });
+
+  it('prunes thumbnails of photos that are gone', async () => {
+    db.upsertPhoto({ ...base, path: '/fotos/b.jpg', mtimeMs: 1 });
+    await get(`photo://thumb/${photoId}`);
+    await get(`photo://thumb/${photoId + 1}`);
+    await handler.prune(new Set([photoId]));
+    expect(readdirSync(thumbDir)).toEqual([`${photoId}-1.jpg`]);
+  });
 });

@@ -79,4 +79,13 @@ describe('PhotoConverter', () => {
     expect(new Set(results).size).toBe(8);
     expect(peak).toBe(3);
   });
+
+  it('prunes copies of files that are gone', async () => {
+    const other = path.join(dir, 'b.heic');
+    writeFileSync(other, 'x');
+    const kept = await converter.decodable(heic);
+    await converter.decodable(other);
+    await converter.prune([heic]);
+    expect(readdirSync(cache)).toEqual([path.basename(kept!)]);
+  });
 });

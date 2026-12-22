@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FilterBar } from './filter-bar';
 import { LibraryStore } from './library.store';
 import { PhotoGrid } from './photo-grid';
@@ -27,14 +27,24 @@ export class App implements OnInit {
   private readonly tags = inject(TagStore);
 
   protected readonly thumbSize = signal(180);
-  /** Index of the photo shown large, or null when the viewer is closed. */
-  protected readonly viewerIndex = signal<number | null>(null);
+  /** Id of the photo shown large, or null when the viewer is closed. */
+  protected readonly viewerId = signal<number | null>(null);
+  /** Its current position; null (viewer closed) also if the photo is gone. */
+  protected readonly viewerIndex = computed(() => {
+    const id = this.viewerId();
+    const index = id === null ? -1 : this.view.visiblePhotos().findIndex((p) => p.id === id);
+    return index < 0 ? null : index;
+  });
   protected readonly resizeOpen = signal(false);
   protected readonly settingsOpen = signal(false);
 
   ngOnInit(): void {
     void this.tags.load();
     void this.library.init();
+  }
+
+  protected openViewer(index: number): void {
+    this.viewerId.set(this.view.visiblePhotos()[index]?.id ?? null);
   }
 
   protected onKeydown(event: KeyboardEvent): void {

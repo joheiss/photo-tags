@@ -26,7 +26,7 @@ starten (oder unter Systemeinstellungen → Datenschutz & Sicherheit „Dennoch 
 
 | Ordner | Inhalt |
 | --- | --- |
-| `electron/` | Main-Prozess: Fenster, IPC-Handler, SQLite (`db.ts`), Ordner-Scan (`scanner.ts`), Preload-Brücke |
+| `electron/` | Main-Prozess: Fenster, IPC-Handler, SQLite (`db.ts`), Ordner-Scan und -Abgleich (`scanner.ts`, `folder-watcher.ts`), Preload-Brücke |
 | `shared/api.ts` | Typisierter Vertrag zwischen Main-Prozess und Oberfläche (IPC-Kanäle, DTOs) |
 | `src/` | Angular-Oberfläche |
 | `scripts/build-electron.mjs` | Bündelt Main- und Preload-Skript mit esbuild nach `dist-electron/` |
@@ -85,6 +85,17 @@ Ein Tag passt immer auch auf seine Unter-Tags („Urlaub“ findet auch „Urlau
 - Bestehende Dateien werden nie überschrieben, und Fotos werden nicht hochskaliert. Beides wird nach dem Umrechnen als „übersprungen“ aufgelistet
 - Die Kopien enthalten keine EXIF-Daten (also auch kein Aufnahmedatum)
 
+### Dateien löschen, umbenennen, verschieben
+
+Die App beobachtet den Fotoordner und gleicht Änderungen aus dem Finder nach etwa einer Sekunde ab,
+außerdem bei jedem Start und über „Neu einlesen“.
+
+- Umbenannte oder innerhalb des Ordners verschobene Fotos behalten ihre Tags. Erkannt werden sie am Inhalt; wird ein Foto bei geschlossener App umbenannt *und* bearbeitet, gilt es als neu
+- Gelöschte oder aus dem Ordner herausbewegte Fotos werden samt Tag-Zuweisungen aus der Datenbank entfernt. Kommt die Datei später zurück, muss sie neu getaggt werden
+- Ist der Ordner nicht erreichbar (z. B. Laufwerk getrennt), bleibt die Datenbank unverändert. Ist er plötzlich ganz leer, werden die Einträge erst nach Klick auf „Einträge entfernen“ gelöscht
+- Wurde der Fotoordner selbst umbenannt, über „Ordner wählen …“ den neuen Ordner öffnen; die Tags ziehen mit um
+- Einträge eines früher geöffneten Ordners werden erst abgeglichen, wenn er wieder geöffnet wird
+
 ### Einstellungen
 
 - Über das Zahnrad rechts in der Werkzeugleiste oder ⌘, öffnen
@@ -96,5 +107,6 @@ Ein Tag passt immer auch auf seine Unter-Tags („Urlaub“ findet auch „Urlau
 - `tags`: hierarchisch über `parent_id`; Namen sind unter Geschwistern eindeutig (ohne Groß-/Kleinschreibung)
 - `photo_tags`: n:m-Zuordnung
 
-Ein erneuter Scan liest nur geänderte Dateien neu ein. Gelöschte Dateien werden als
-„fehlt“ markiert statt entfernt, damit ihre Tags erhalten bleiben, falls sie zurückkommen.
+Ein erneuter Scan liest nur geänderte Dateien neu ein und gleicht die Datenbank mit dem Ordner ab
+(siehe „Dateien löschen, umbenennen, verschieben“). `photos.content_hash` (SHA-256 des Inhalts)
+dient dazu, umbenannte und verschobene Fotos wiederzuerkennen.

@@ -75,6 +75,16 @@ export class PhotoRequestHandler {
     return data;
   }
 
+  /** Deletes thumbnails of photos that are no longer known. */
+  async prune(knownIds: ReadonlySet<number>): Promise<void> {
+    for (const name of await readdir(this.thumbDir).catch(() => [])) {
+      const id = /^(\d+)-/.exec(name)?.[1];
+      if (id && !knownIds.has(Number(id))) {
+        await rm(path.join(this.thumbDir, name), { force: true });
+      }
+    }
+  }
+
   private async removeOldVersions(id: number): Promise<void> {
     const prefix = `${id}-`;
     for (const name of await readdir(this.thumbDir)) {

@@ -10,7 +10,7 @@ describe('PhotoDatabase', () => {
   afterEach(() => db.close());
 
   it('applies all migrations on a fresh database', () => {
-    expect(db.schemaVersion).toBe(2);
+    expect(db.schemaVersion).toBe(3);
   });
 
   it('stores and overwrites settings', () => {
@@ -62,6 +62,15 @@ describe('PhotoDatabase', () => {
       orientation: 6,
     });
     expect(db.getPhotoFile(999)).toBeNull();
+  });
+
+  it('does not reuse the id of a deleted photo', () => {
+    const base = { relPath: '', fileName: '', sizeBytes: 1, mtimeMs: 1, takenAt: null };
+    db.upsertPhoto({ ...base, orientation: 1, path: '/f/a.jpg' });
+    const [a] = db.listPhotos('/f');
+    db.deletePhotos([a.id]);
+    db.upsertPhoto({ ...base, orientation: 1, path: '/f/b.jpg' });
+    expect(db.listPhotos('/f')[0].id).toBeGreaterThan(a.id);
   });
 
   it('enforces unique tag names among siblings, case-insensitively', () => {

@@ -12,6 +12,7 @@ import path from 'node:path';
 import {
   IPC_CHANNELS,
   isTheme,
+  LIBRARY_CHANGED_EVENT,
   PHOTO_PROTOCOL,
   RESIZE_WIDTHS,
   type ResizeRequest,
@@ -21,6 +22,7 @@ import {
 import { PhotoConverter } from './converter';
 import { PhotoDatabase } from './db';
 import { isNativelyDecodable } from './formats';
+import { FolderWatcher } from './folder-watcher';
 import { PhotoRequestHandler, type MakeThumbnail } from './photo-protocol';
 import {
   applyOrientation,
@@ -89,6 +91,11 @@ const isDev = process.argv.includes('--dev');
 const DEV_SERVER_URL = 'http://localhost:4200';
 
 let db: PhotoDatabase;
+let photos: PhotoRequestHandler;
+
+const watcher = new FolderWatcher(() => {
+  for (const win of BrowserWindow.getAllWindows()) win.webContents.send(LIBRARY_CHANGED_EVENT);
+});
 
 function savedTheme(): Theme {
   const value = db.getSetting('theme');
@@ -103,6 +110,17 @@ function applyTheme(theme: Theme): void {
 /** Window background shown before the page has painted, to avoid a white flash. */
 function windowBackground(): string {
   return nativeTheme.shouldUseDarkColors ? '#18181b' : '#ffffff';
+}
+
+/** Deletes previews and converted copies of photos that are gone. */
+async function pruneCaches(): Promise<void> {
+  const known = db.knownPhotos();
+  try {
+    await photos.prune(new Set(known.map((p) => p.id)));
+    await converter.prune(known.map((p) => p.path));
+  } catch (err) {
+    console.warn('Zwischenspeicher konnte nicht aufgeräumt werden', err);
+  }
 }
 
 function registerIpcHandlers(): void {
@@ -120,11 +138,15 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.getLibraryRoot, () => db.getSetting('libraryRoot'));
 
-  ipcMain.handle(IPC_CHANNELS.scanFolder, (_event, root: unknown) => {
+  ipcMain.handle(IPC_CHANNELS.scanFolder, async (_event, root: unknown, removeMissing: unknown) => {
     if (typeof root !== 'string' || root.length === 0) {
       throw new Error('Ungültiger Ordnerpfad');
     }
-    return scanFolder(db, root);
+    // Watch first, so that changes made during the scan are noticed.
+    await watcher.watch(root);
+    const result = await scanFolder(db, root, removeMissing === true);
+    if (result.removed || result.moved) await pruneCaches();
+    return result;
   });
 
   ipcMain.handle(IPC_CHANNELS.listPhotos, () => {
@@ -216,7 +238,7 @@ function createWindow(): void {
 app.whenReady().then(() => {
   db = new PhotoDatabase(path.join(app.getPath('userData'), 'photo-tags.sqlite'));
   converter = new PhotoConverter(path.join(app.getPath('userData'), 'converted'));
-  const photos = new PhotoRequestHandler(
+  photos = new PhotoRequestHandler(
     db,
     path.join(app.getPath('userData'), 'thumbnails'),
     makeThumbnail,
@@ -240,4 +262,7 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
-app.on('will-quit', () => db?.close());
+app.on('will-quit', () => {
+  watcher.close();
+  db?.close();
+});
